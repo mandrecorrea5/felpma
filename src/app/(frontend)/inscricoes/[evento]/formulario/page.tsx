@@ -15,9 +15,11 @@ import {
 } from '@/lib/inscricoes/consultas'
 import { estadoInscricao, type EventoParaInscricao } from '@/lib/inscricoes/estado'
 import {
+  categoriaIdadeDeRespostas,
   categoriaPesoDaInscricao,
   pesoDaCategoria,
 } from '@/lib/inscricoes/categoria-peso'
+import { normalizaCategoriasDoFormulario } from '@/lib/inscricoes/categorias-rotulo'
 import { dadosIniciaisDoCadastro } from '@/lib/inscricoes/dados-cadastro'
 import { idadeEm } from '@/lib/inscricoes/idade'
 import type { CampoFormulario } from '@/lib/inscricoes/validacao'
@@ -85,12 +87,29 @@ export default async function FormularioPage({ params }: Props) {
       .find((peso) => peso != null) ?? null
 
   const idade = idadeEm(atleta.dataNascimento)
-  const campos = (formulario.campos ?? []) as CampoFormulario[]
+  // Rótulos padronizados na tela: idade com a faixa entre parênteses, peso só
+  // com os kg. O valor da opção não muda — é só apresentação.
+  const campos = normalizaCategoriasDoFormulario(
+    (formulario.campos ?? []) as CampoFormulario[],
+  )
   const { respostas: respostasIniciais, bloqueados: camposBloqueados } = dadosIniciaisDoCadastro(
     campos,
     atleta,
     evento.dataInicio,
   )
+
+  // Categorias de idade que o atleta já tem neste evento não voltam na lista:
+  // ele escolhe só as que faltam (cada uma vira uma inscrição).
+  const categoriasUsadas = inscricoes
+    .map((inscricao) => categoriaIdadeDeRespostas(inscricao.respostas))
+    .filter((categoria): categoria is string => Boolean(categoria))
+
+  // Só dá para marcar várias categorias se o formulário aceitar mais de uma
+  // inscrição por atleta (o limite é o mesmo que o servidor cobra). A tela
+  // desabilita as caixas quando o atleta chega no que ainda cabe.
+  const limiteInscricoes = Math.max(1, Number(formulario.limitePorAtleta ?? 1))
+  const permiteMultiplasIdades = limiteInscricoes > 1
+  const maximoCategorias = Math.max(0, limiteInscricoes - inscricoes.length)
 
   // A taxa desta competição depende da categoria e da modalidade ("Situação do
   // atleta"). Destacar um valor único na caixa de pagamento faria todo mundo
@@ -151,16 +170,19 @@ export default async function FormularioPage({ params }: Props) {
               Você já tem {inscricoes.length === 1 ? 'uma inscrição' : `${inscricoes.length} inscrições`}{' '}
               neste evento.
             </strong>{' '}
-            Pode se inscrever em outra <strong>categoria de idade</strong> (por exemplo, Sub-17 e
-            Sub-20), desde que a <strong>categoria de peso</strong> seja a mesma. Cada inscrição
-            fica com seu próprio protocolo e seu comprovante.
+            {permiteMultiplasIdades
+              ? `Marque todas as categorias de idade que faltam de uma vez (até ${maximoCategorias} ${maximoCategorias === 1 ? 'categoria' : 'categorias'}): cada uma vira uma inscrição com protocolo próprio. A categoria de peso é a mesma para todas.`
+              : 'Pode se inscrever em outra categoria de idade, desde que a categoria de peso seja a mesma.'}
           </div>
         ) : null}
         <FormularioInscricao
           acao={enviarInscricao}
           camposBloqueados={camposBloqueados}
+          categoriasUsadas={categoriasUsadas}
           respostasIniciais={respostasIniciais}
           pesoPermitido={pesoPermitido}
+          permiteMultiplasIdades={permiteMultiplasIdades}
+          maximoCategorias={maximoCategorias}
           confirmacao={
             temConfirmacao
               ? {

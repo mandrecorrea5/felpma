@@ -12,7 +12,12 @@ import {
 import { Icon } from '@/components/Icon'
 import type { EstadoFormulario } from '@/lib/atleta/tipos'
 import { dataLonga } from '@/lib/format'
-import { ehCategoriaPeso, pesoDaCategoria } from '@/lib/inscricoes/categoria-peso'
+import {
+  ehCategoriaIdade,
+  ehCategoriaPeso,
+  pesoDaCategoria,
+} from '@/lib/inscricoes/categoria-peso'
+import { nomeBaseCategoria, rotuloCategoriaPeso } from '@/lib/inscricoes/categorias-rotulo'
 import {
   acceptDoCampo,
   erroDoArquivo,
@@ -45,6 +50,11 @@ type Props = {
     nome: string
   }
   aviso: ReactNode
+  /**
+   * Categorias de idade que o atleta já tem neste evento. Aparecem fora da
+   * lista para ele não escolher de novo e receber um erro no fim.
+   */
+  categoriasUsadas?: string[]
   /** Campos que vêm do cadastro e não podem ser alterados nesta inscrição. */
   camposBloqueados?: string[]
   /** Modal do último passo. Sem arquivo/texto, o envio acontece direto. */
@@ -61,6 +71,14 @@ type Props = {
     titulo: string
     versaoAviso: string
   }
+  /**
+   * Permite marcar várias categorias de idade na mesma inscrição. Ligado quando
+   * o formulário aceita mais de uma inscrição por atleta — cada categoria vira
+   * uma inscrição com protocolo próprio.
+   */
+  permiteMultiplasIdades?: boolean
+  /** Quantas categorias de idade ainda cabem nas inscrições do atleta. */
+  maximoCategorias?: null | number
   /** Respostas já preenchidas com os dados da conta do atleta. */
   respostasIniciais?: Respostas
   /**
@@ -83,9 +101,12 @@ export function FormularioInscricao({
   atleta,
   aviso,
   camposBloqueados = [],
+  categoriasUsadas = [],
   confirmacao,
   evento,
   formulario,
+  maximoCategorias = null,
+  permiteMultiplasIdades = false,
   pesoPermitido = null,
   respostasIniciais = {},
 }: Props) {
@@ -204,9 +225,33 @@ export function FormularioInscricao({
 
   const visiveis = useMemo(() => camposVisiveis(campos, respostas), [campos, respostas])
 
+  // Categoria de idade com várias escolhas: fica em caixas, não em select.
+  const selecaoMultipla = (campo: CampoFormulario): boolean =>
+    campo.blockType === 'multipla' ||
+    (campo.blockType === 'selecao' && permiteMultiplasIdades && ehCategoriaIdade(campo))
+
   // Categoria de peso já usada em outra inscrição do evento: só o mesmo kg.
   const opcoesDoCampo = (campo: CampoFormulario) => {
-    const lista = opcoesDisponiveis(campo, campos, respostas)
+    let lista = opcoesDisponiveis(campo, campos, respostas)
+
+    // Categorias de idade que o atleta já tem neste evento saem da lista.
+    if (ehCategoriaIdade(campo) && categoriasUsadas.length > 0) {
+      const usadas = new Set(categoriasUsadas.map(nomeBaseCategoria))
+      lista = lista.filter((opcao) => !usadas.has(nomeBaseCategoria(opcao.rotulo)))
+    }
+
+    // O mesmo peso pode aparecer em grupos de idades diferentes ("61 kg" em
+    // Sub-17 e Sub-20): a lista mostra uma vez só.
+    if (ehCategoriaPeso(campo)) {
+      const vistos = new Set<string>()
+      lista = lista.filter((opcao) => {
+        const chave = rotuloCategoriaPeso(opcao.rotulo)
+        if (vistos.has(chave)) return false
+        vistos.add(chave)
+        return true
+      })
+    }
+
     if (pesoPermitido == null || !ehCategoriaPeso(campo)) return lista
     return lista.filter((opcao) => pesoDaCategoria(opcao.rotulo) === pesoPermitido)
   }
@@ -521,6 +566,55 @@ export function FormularioInscricao({
                             </div>
                           ) : null}
                         </div>
+                      ) : selecaoMultipla(campo) ? (
+                        <fieldset
+                          id={id}
+                          disabled={travado}
+                          aria-describedby={travado ? `${id}-cadastro` : undefined}
+                          style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 8 }}
+                        >
+                          <legend className="sr-only">{campo.rotulo}</legend>
+                          {opcoesDoCampo(campo).map((o) => {
+                            const lista = Array.isArray(valor) ? valor : []
+                            const marcado = lista.includes(o.valor ?? '')
+                            // Categoria de idade: não deixa marcar mais do que
+                            // ainda cabe nas inscrições do atleta.
+                            const bloqueadoPorLimite =
+                              ehCategoriaIdade(campo) &&
+                              maximoCategorias != null &&
+                              lista.length >= maximoCategorias &&
+                              !marcado
+                            return (
+                              <label
+                                key={o.valor}
+                                className="check-item"
+                                style={{ display: 'flex', gap: 10 }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={marcado}
+                                  disabled={travado || bloqueadoPorLimite}
+                                  onChange={(e) =>
+                                    definir(
+                                      nome,
+                                      e.target.checked
+                                        ? [...lista, o.valor ?? '']
+                                        : lista.filter((v) => v !== o.valor),
+                                    )
+                                  }
+                                />
+                                <span>{o.rotulo}</span>
+                              </label>
+                            )
+                          })}
+                          {ehCategoriaIdade(campo) && maximoCategorias != null ? (
+                            <small className="muted">
+                              Dá para marcar até {maximoCategorias}{' '}
+                              {maximoCategorias === 1 ? 'categoria' : 'categorias'} agora — cada uma
+                              vira uma inscrição com protocolo próprio.
+                            </small>
+                          ) : null}
+                        </fieldset>
                       ) : campo.blockType === 'selecao' ? (
                         <select
                           id={id}
@@ -539,40 +633,6 @@ export function FormularioInscricao({
                             </option>
                           ))}
                         </select>
-                      ) : campo.blockType === 'multipla' ? (
-                        <fieldset
-                          id={id}
-                          disabled={travado}
-                          aria-describedby={travado ? `${id}-cadastro` : undefined}
-                          style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 8 }}
-                        >
-                          <legend className="sr-only">{campo.rotulo}</legend>
-                          {opcoesDoCampo(campo).map((o) => {
-                            const lista = Array.isArray(valor) ? valor : []
-                            const marcado = lista.includes(o.valor ?? '')
-                            return (
-                              <label
-                                key={o.valor}
-                                className="check-item"
-                                style={{ display: 'flex', gap: 10 }}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={marcado}
-                                  onChange={(e) =>
-                                    definir(
-                                      nome,
-                                      e.target.checked
-                                        ? [...lista, o.valor ?? '']
-                                        : lista.filter((v) => v !== o.valor),
-                                    )
-                                  }
-                                />
-                                <span>{o.rotulo}</span>
-                              </label>
-                            )
-                          })}
-                        </fieldset>
                       ) : (
                         <input
                           id={id}

@@ -130,7 +130,7 @@ export const FormulariosInscricao: CollectionConfig = {
     group: 'Inscrições',
     defaultColumns: ['titulo', 'evento', 'versao', '_status', 'updatedAt'],
     description:
-      'Cada formulário pertence a um evento. Quem libera a inscrição no site é o evento, não o formulário. Abra um formulário para exportar os inscritos em CSV.',
+      'Cada formulário pertence a um evento. Quem libera a inscrição no site é o evento, não o formulário. Abra um formulário para exportar os inscritos em CSV. Quando "Inscrições por atleta" é maior que 1, o campo de categoria de idade vira uma escolha múltipla — cada categoria marcada gera uma inscrição própria. O site mostra a idade com a faixa entre parênteses (ex.: "Sub-20 (18 a 20 anos)") e o peso só com os kg (ex.: "95 kg"), mesmo que a opção esteja escrita de outro jeito.',
     components: {
       edit: {
         beforeDocumentControls: ['/components/admin/ExportarInscritos#ExportarInscritos'],

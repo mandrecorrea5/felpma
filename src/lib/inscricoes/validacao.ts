@@ -6,7 +6,7 @@
  * limites e o que está visível (perguntas condicionais).
  */
 
-import { ehCategoriaPeso } from './categoria-peso'
+import { ehCategoriaIdade, ehCategoriaPeso } from './categoria-peso'
 
 export type Resposta = boolean | number | string | string[]
 
@@ -121,15 +121,24 @@ export const opcoesDisponiveis = (
 
   const campoDeReferencia = campos.find((c) => c.nome?.trim() === referencia)
   const valorDeReferencia = respostas[referencia]
-  const grupoDeReferencia =
-    typeof valorDeReferencia === 'string'
-      ? campoDeReferencia?.opcoes?.find((o) => o.valor === valorDeReferencia)?.grupo
-      : undefined
 
-  return todas.filter(
-    (opcao) =>
-      !opcao.grupo || (Boolean(grupoDeReferencia) && opcao.grupo === grupoDeReferencia),
+  // A referência pode ter mais de um valor (categoria de idade com várias
+  // escolhas): o peso aparece se estiver no grupo de qualquer uma delas.
+  const valoresDeReferencia = Array.isArray(valorDeReferencia)
+    ? valorDeReferencia.filter((valor): valor is string => typeof valor === 'string')
+    : typeof valorDeReferencia === 'string' && valorDeReferencia
+      ? [valorDeReferencia]
+      : []
+
+  const grupos = new Set(
+    valoresDeReferencia
+      .map(
+        (valor) => campoDeReferencia?.opcoes?.find((opcao) => opcao.valor === valor)?.grupo,
+      )
+      .filter((grupo): grupo is string => Boolean(grupo)),
   )
+
+  return todas.filter((opcao) => !opcao.grupo || grupos.has(opcao.grupo))
 }
 
 const rotuloDe = (campo: CampoFormulario, valor: string): string => {
@@ -244,9 +253,27 @@ export function validarRespostas(
       }
 
       case 'selecao': {
-        const valor = texto(bruto)
-        const existe = opcoesDisponiveis(campo, campos, respostas).some((o) => o.valor === valor)
-        if (!existe) {
+        // Categoria de idade aceita várias escolhas: o formulário mostra uma
+        // caixa por categoria e cada uma vira uma inscrição (protocolo próprio).
+        const varias =
+          ehCategoriaIdade(campo) && Array.isArray(bruto)
+            ? bruto.map((v) => texto(v)).filter(Boolean)
+            : null
+        const valoresEscolhidos = varias ?? [texto(bruto)]
+
+        if (Array.isArray(bruto) && !varias) {
+          erros.push({ campo: nome, mensagem: 'Escolha uma das opções.' })
+          break
+        }
+        if (valoresEscolhidos.length === 0) {
+          erros.push({ campo: nome, mensagem: `Responda: ${rotulo}.` })
+          break
+        }
+
+        const validos = new Set(
+          opcoesDisponiveis(campo, campos, respostas).map((o) => o.valor),
+        )
+        if (valoresEscolhidos.some((valor) => !validos.has(valor))) {
           erros.push({
             campo: nome,
             mensagem: campo.filtrarPor
@@ -255,7 +282,8 @@ export function validarRespostas(
           })
           break
         }
-        valores[nome] = valor
+
+        valores[nome] = varias ? [...new Set(valoresEscolhidos)] : valoresEscolhidos[0]
         break
       }
 
@@ -318,7 +346,7 @@ export function montarSnapshot(
       if (typeof valor === 'string' && (campo.blockType === 'selecao' || campo.blockType === 'multipla')) {
         snapshot.exibicao = rotuloDe(campo, valor)
       }
-      if (Array.isArray(valor) && campo.blockType === 'multipla') {
+      if (Array.isArray(valor) && (campo.blockType === 'selecao' || campo.blockType === 'multipla')) {
         snapshot.exibicao = valor.map((v) => rotuloDe(campo, v)).join(', ')
       }
 

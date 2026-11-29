@@ -80,6 +80,15 @@ export async function enviarComprovante(
     }
   }
 
+  // Dispensa do painel (equipe da federação, cortesia, pagamento conferido
+  // fora): a competição inteira já está liberada, não há o que enviar.
+  if (inscricoes.every((item) => item.comprovanteDispensado === true)) {
+    return {
+      ok: false,
+      erro: 'A federação dispensou o comprovante de pagamento desta competição — não é preciso enviar.',
+    }
+  }
+
   const evento = typeof inscricao.evento === 'object' ? inscricao.evento : null
   if (!evento) {
     return { ok: false, erro: 'Não foi possível localizar esta competição.' }

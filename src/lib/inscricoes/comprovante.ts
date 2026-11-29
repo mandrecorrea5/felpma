@@ -2,6 +2,7 @@ import 'server-only'
 import type { ArquivoInscricao, Inscricao } from '@/payload-types'
 import { getPayloadClient } from '@/lib/payload'
 import {
+  comprovanteFoiDispensado,
   ehComprovantePagamento,
   eventoCobraInscricao,
   statusTemPendenciaDeComprovante,
@@ -53,14 +54,16 @@ const eventoDoArquivo = (arquivo: ArquivoInscricao): null | string => {
  * A regra é derivada dos arquivos, não de um campo que precisa ser sincronizado:
  * qualquer comprovante do atleta naquele evento quita todas as inscrições dele
  * ali (a lista chega por evento). Cancelada ou rejeitada nunca entra como
- * pendência.
+ * pendência. A dispensa do painel (equipe da federação, cortesia, pagamento
+ * conferido fora) também encerra a cobrança — é a homologação sem comprovante.
  */
 export const estaPendenteDeComprovante = (
-  inscricao: Pick<Inscricao, 'status'>,
+  inscricao: Pick<Inscricao, 'comprovanteDispensado' | 'status'>,
   comprovantes: Comprovante[] | undefined,
   evento?: { valorInscricao?: null | number } | null,
 ): boolean => {
   if (!statusTemPendenciaDeComprovante(inscricao.status)) return false
+  if (comprovanteFoiDispensado(inscricao)) return false
   // Evento gratuito não cobra comprovante de ninguém.
   if (evento !== undefined && !eventoCobraInscricao(evento)) return false
   return !comprovantes || comprovantes.length === 0

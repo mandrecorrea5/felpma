@@ -32,7 +32,7 @@ pnpm dev
 | Feed de agenda | `/calendario.ics` | Assinável no Google Agenda, Outlook e iPhone |
 | Eventos e cursos | `/eventos` | Competições do tipo Curso/Evento |
 | Inscrições | `/inscricoes/[slug]` | Formulário de inscrição do evento (só com login) |
-| Área do atleta | `/area` | Formulários disponíveis e já preenchidos, comprovantes, consentimentos, privacidade |
+| Área do atleta | `/area` | Formulários disponíveis e já preenchidos, comprovante de inscrição, comprovantes de pagamento, consentimentos, privacidade |
 | Convocações | `/convocacoes` | Convocações (PDF obrigatório) |
 | Resultados | `/resultados`, `/resultados/[slug]` | Resultados (tabela por atleta e/ou súmula PDF) |
 | Recordes estaduais | `/recordes` | Recordes |
@@ -56,7 +56,9 @@ Também ficam disponíveis `sitemap.xml`, `robots.txt`, metadados de compartilha
 - **Vagas**: o padrão é contar inscrições (quem se inscreve em Sub-17 e Sub-20 ocupa duas). Em *Competições › Contar vagas por* a competição pode optar por contar **atletas**, aí a pessoa ocupa uma vaga só.
 - **Curtidas nas notícias**: coração com contador na página da notícia e o número nos cards da listagem e da home. É anônimo: cada navegador recebe um UUID em cookie httpOnly `felpma-visitante` e curte/descurte uma vez por notícia — sem conta, sem IP, sem e-mail. O contador em `noticias.curtidas` é recalculado a partir da coleção **Curtidas** a cada clique (a fonte da verdade é a coleção); o índice único `(noticia, chave)` impede curtida duplicada em cliques simultâneos.
 - **Área do atleta**: o cabeçalho e o rodapé apontam para `/area`; *Configurações do site › Links externos* permite sobrescrever com um endereço externo (ex.: SSO).
-- **Mais de uma categoria de idade**: o atleta pode se inscrever em várias faixas etárias no mesmo evento (Sub-17, Sub-20, Adulto…) — a pesagem é uma só, então todas as inscrição têm de ficar na **mesma categoria de peso**. O limite vem de *Formulários de inscrição › Inscrições por atleta* (padrão 1, ou seja, o comportamento antigo). Repetir a mesma faixa é recusado; o peso é comparado pelo número em kg do rótulo da categoria ("Sub-17 – 61 kg" = 61 kg), e cada inscrição continua com protocolo, comprovante e confirmação próprios. Quem já se inscreveu vê **Adicionar outra categoria** no detalhe da inscrição e, no formulário, a categoria de peso só oferece o kg já usado.
+- **Mais de uma categoria de idade**: quando *Formulários de inscrição › Inscrições por atleta* é maior que 1, o campo de **categoria de idade** vira uma lista de caixas e o atleta escolhe **todas as categorias de uma vez** — cada uma vira uma inscrição com protocolo, comprovante e confirmação próprios. A pesagem é uma só, então todas as inscrições do atleta no evento têm de ficar na **mesma categoria de peso** (o formulário só oferece o kg já usado); repetir uma faixa já inscrita é recusado e a lista esconde as categorias que ele já tem. O limite de inscrições do formulário e as vagas do evento são conferidos antes de gravar; se algo falhar no meio, as inscrições daquela tentativa são desfeitas. Quem já se inscreveu antes também pode usar **Adicionar categoria** no detalhe da inscrição.
+- **Nome das categorias**: o site mostra a categoria de idade com a faixa etária entre parênteses — *Sub-20 (18 a 20 anos)* — e a categoria de peso só com os kg — *95 kg* —, mesmo que a opção no painel esteja escrita "Sub-20 – 18 a 20 anos" ou "Sub-20, Adulto e Master — 95 kg". A regra vale no formulário, na revisão, na área do atleta, no CSV e no comprovante de inscrição (`src/lib/inscricoes/categorias-rotulo.ts`). O valor gravado da opção não muda.
+- **Evento já preenchido sai dos disponíveis**: depois que o atleta se inscreve em um evento, ele deixa de aparecer em **Formulários disponíveis** na área e fica só em **Formulários preenchidos** — nada de *Preencher agora* para quem já preencheu. Outra categoria de idade continua possível pelo botão **Adicionar categoria** da inscrição existente (e pelo *Inscrever em outra categoria* na página do evento). Inscrição cancelada não conta: o evento volta a aparecer como disponível.
 
 ## Inscrições e área do atleta
 
@@ -106,6 +108,16 @@ caixa com o **valor da inscrição** e a **chave Pix** (com botão de copiar) �
 inscrição (R$)*, *Chave Pix* e *Titular da chave Pix* em **Competições**. Sem valor e sem chave,
 a caixa não aparece.
 
+**Comprovante de inscrição (emitido pela aplicação):** ao gravar a inscrição, o site gera um
+PDF com protocolo, evento, data, local, categorias e as respostas não sensíveis (dado protegido
+sai como “informação protegida”), **anexa ao e-mail de confirmação** e deixa o mesmo documento
+disponível em **Área do atleta › inscrição › Comprovante de inscrição**
+(`/area/inscricoes/[protocolo]/comprovante`), com *Ver comprovante* (abre no navegador) e
+*Baixar PDF*. O PDF é privado — exige a sessão do atleta dono do protocolo — e é gerado sob
+demanda em `src/lib/inscricoes/comprovante-inscricao.ts`, então sempre mostra a situação atual
+da inscrição. **Não confundir com o comprovante de pagamento:** o de inscrição é emitido pela
+aplicação; o de pagamento é responsabilidade do atleta e entra em *Comprovantes*.
+
 **Comprovante de pagamento depois da inscrição:** em **Área do atleta › Comprovantes**
 (`/area/comprovantes`), o atleta escolhe a **competição** (não a inscrição) e envia o
 comprovante em PDF/JPG/PNG (até 2 MB). O comprovante é do atleta naquele evento: vale por todas
@@ -122,6 +134,20 @@ envio posterior —, a área do atleta mostra o selo **Pendente**, o aviso “Fa
 comprovante de pagamento” e um atalho para regularizar. No painel, a lista de inscrições ganha a
 coluna **Comprovante** com `Pendente`/`Enviado`. O estado é derivado dos arquivos, então some
 sozinho quando o comprovante chega; não sobrescreve a situação oficial da inscrição.
+
+**Homologar sem comprovante (dispensa):** no painel, abra a inscrição e marque **Homologar sem
+comprovante de pagamento** na barra lateral, escolhendo o **motivo** — *Equipe da federação*,
+*Isenção da taxa (cortesia/convite)*, *Pagamento conferido fora do sistema* ou *Outro*. Ao
+marcar, a situação vira **Aprovada** se ainda estava `recebida` ou `em análise` (um status
+escolhido na mesma edição é respeitado). A dispensa:
+- vale para todas as inscrições do atleta naquele evento (o comprovante já é por competição, não
+  por categoria) — inclusive as criadas depois, ao adicionar outra categoria de idade;
+- troca a coluna **Comprovante** de `Pendente` para `Dispensado` e registra **quem** liberou e
+  **quando** (`Dispensa registrada por/em`, preenchidos automaticamente);
+- tira o alerta de pendência e o botão de envio da área do atleta; em **Comprovantes**, a
+  competição aparece como *Dispensado pela federação*;
+- **não apaga nem substitui** um comprovante já enviado — se houver arquivo, o histórico continua;
+- é reversível: desmarcar limpa motivo/autor/data e a pendência volta se não houver comprovante.
 
 **Cadastro novo entra como "Pendente de ativação"** e recebe um e-mail com o link
 `/area/ativar?token=…`. Ao clicar, o e-mail é confirmado e a conta vira **Ativa** — o atleta já
@@ -252,7 +278,10 @@ O site usa o adaptador oficial `@payloadcms/email-resend` (`src/lib/email.ts`). 
 
 - o **link de ativação** da conta de atleta (cadastro);
 - a **recuperação de senha** da área do atleta;
-- a **confirmação de inscrição**, com evento, protocolo, respostas e link da inscrição;
+- a **confirmação de inscrição**, com evento, protocolo, respostas, link da inscrição e o
+  **comprovante de inscrição em PDF anexo** (se o PDF falhar ou o Resend recusar o anexo, o
+  e-mail é reenviado sem ele e sem anunciá-lo — o comprovante continua disponível na área do
+  atleta);
 - a **cópia operacional da federação** de cada inscrição recebida e de cada comprovante de
   pagamento enviado depois, com os arquivos em anexo e `Reply-To` do atleta.
 

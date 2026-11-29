@@ -130,7 +130,7 @@ const CAMPOS_IDADE = new Set([
   'categoria-idade-feminino',
 ])
 
-const ehCategoriaIdade = (campo: {
+export const ehCategoriaIdade = (campo: {
   campo?: null | string
   nome?: null | string
   rotulo?: null | string
@@ -163,6 +163,30 @@ export const categoriaIdadeDeRespostas = (respostas: unknown): null | string => 
   const alvo = porNome ?? lista.find((resposta) => ehCategoriaIdade({ rotulo: resposta.rotulo }))
 
   return alvo ? valorLegivel(alvo) : null
+}
+
+/**
+ * Valor técnico da categoria de idade (o `valor` da opção no formulário).
+ *
+ * É a chave estável para comparar categorias: o rótulo pode ganhar a faixa
+ * etária entre parênteses ("Sub-20 (18 a 20 anos)") sem que a inscrição antiga
+ * ("Sub-20") deixe de ser reconhecida como a mesma categoria.
+ */
+export const categoriaIdadeValorDeRespostas = (respostas: unknown): null | string => {
+  const lista = comoLista(respostas)
+  if (lista.length === 0) return null
+
+  const porNome = lista.find((resposta) => ehCategoriaIdade({ campo: resposta.campo }))
+  const alvo = porNome ?? lista.find((resposta) => ehCategoriaIdade({ rotulo: resposta.rotulo }))
+  if (!alvo || alvo.sensivel) return null
+
+  if (Array.isArray(alvo.valor)) {
+    const valores = alvo.valor.map((item) => String(item).trim()).filter(Boolean)
+    return valores.length > 0 ? valores.join('|') : null
+  }
+
+  const valor = typeof alvo.valor === 'string' ? alvo.valor.trim() : ''
+  return valor || alvo.exibicao?.trim() || null
 }
 
 /**

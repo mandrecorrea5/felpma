@@ -147,6 +147,13 @@ export type DetalheInscricaoEmail = { rotulo: string; valor: string }
 
 /** Confirmação de inscrição com os dados do evento e o que o atleta respondeu. */
 export const emailConfirmacaoInscricao = (args: {
+  /**
+   * O PDF do comprovante de inscrição viaja em anexo. Sem ele (falha na geração),
+   * o e-mail continua saindo — mas não anuncia um anexo que não existe.
+   */
+  anexoComprovante?: boolean
+  /** Competição com taxa: lembra que o comprovante de pagamento é separado. */
+  cobraTaxa?: boolean
   detalhes: DetalheInscricaoEmail[]
   enviadaEm?: string
   evento: string
@@ -185,6 +192,11 @@ export const emailConfirmacaoInscricao = (args: {
        </table>`
     : ''
 
+  const avisoFinal =
+    args.cobraTaxa === false
+      ? 'A federação ainda vai analisar a inscrição. Você pode acompanhar a situação pela área do atleta. Esta competição não tem taxa de inscrição — não é preciso enviar comprovante de pagamento.'
+      : 'A federação ainda vai analisar a inscrição. Você pode acompanhar a situação pela área do atleta. O comprovante de pagamento da taxa é separado: quando houver, ele é enviado por você em <strong style="color:#14141a">Área do atleta › Comprovantes</strong>.'
+
   return layout(
     'Inscrição confirmada',
     `<p style="margin:0">${saudacao} Recebemos sua inscrição para <strong style="color:#14141a">${escapar(args.evento)}</strong>.</p>
@@ -200,8 +212,16 @@ export const emailConfirmacaoInscricao = (args: {
        ${linhas}
      </table>
      ${respostas}
+     ${
+       args.anexoComprovante
+         ? caixa(
+             'O <strong style="color:#14141a">comprovante de inscrição</strong> segue em anexo a este e-mail, em PDF. Ele também fica disponível na sua área do atleta, na própria inscrição.',
+             true,
+           )
+         : ''
+     }
      ${botao(url, 'Ver minha inscrição')}
-     ${caixa('A federação ainda vai analisar a inscrição. Você pode acompanhar a situação pela área do atleta.', true)}`,
+     ${caixa(avisoFinal)}`,
     'Você recebeu este e-mail porque uma inscrição foi enviada pelo site da FELPMA. Se não foi você, entre em contato com a federação.',
     `Inscrição ${args.protocolo} recebida para ${args.evento}.`,
   )

@@ -54,6 +54,13 @@ export default async function ComprovantesPage({ searchParams }: Props) {
     else porEvento.set(chave, { evento, inscricoes: [inscricao] })
   }
 
+  // Dispensa do painel: a federação liberou a inscrição sem comprovante (equipe,
+  // cortesia, pagamento conferido fora do sistema). Como o comprovante é do
+  // atleta na competição, o evento inteiro sai da cobrança quando todas as
+  // inscrições dele ali estão dispensadas.
+  const eventoDispensado = (grupo: { inscricoes: typeof ativas }): boolean =>
+    grupo.inscricoes.every((inscricao) => inscricao.comprovanteDispensado === true)
+
   const preferido = [sp.enviado, sp.inscricao].find(
     (valor) =>
       valor &&
@@ -73,8 +80,10 @@ export default async function ComprovantesPage({ searchParams }: Props) {
   const eventosComTaxa = [...porEvento.entries()].filter(([, grupo]) =>
     eventoCobraInscricao(grupo.evento),
   )
+  const eventosDispensados = eventosComTaxa.filter(([, grupo]) => eventoDispensado(grupo))
+  const eventosParaComprovante = eventosComTaxa.filter(([, grupo]) => !eventoDispensado(grupo))
 
-  const eventosPendentes = eventosComTaxa.filter(([chave, grupo]) =>
+  const eventosPendentes = eventosParaComprovante.filter(([chave, grupo]) =>
     grupo.inscricoes.some((inscricao) =>
       estaPendenteDeComprovante(inscricao, comprovantes.get(chave), grupo.evento),
     ),
@@ -112,7 +121,15 @@ export default async function ComprovantesPage({ searchParams }: Props) {
             </strong>{' '}
             Um comprovante já quita todas as inscrições suas naquela competição.
           </div>
-        ) : eventosComTaxa.length > 0 && eventosComComprovante.length > 0 ? (
+        ) : eventosDispensados.length > 0 && eventosParaComprovante.length === 0 ? (
+          <div className="alerta alerta--ok" role="status">
+            A federação dispensou o comprovante de pagamento{' '}
+            {eventosDispensados.length === 1
+              ? 'da sua competição'
+              : 'das suas competições'}{' '}
+            — não é preciso enviar nada.
+          </div>
+        ) : eventosParaComprovante.length > 0 && eventosComComprovante.length > 0 ? (
           <div className="alerta alerta--ok" role="status">
             Nenhuma competição pendente de comprovante de pagamento.
           </div>
@@ -124,10 +141,11 @@ export default async function ComprovantesPage({ searchParams }: Props) {
             <Link href="/area">Voltar para a área do atleta</Link> ou confira o{' '}
             <Link href="/calendario">calendário de competições</Link>.
           </div>
-        ) : eventosComTaxa.length === 0 ? (
+        ) : eventosParaComprovante.length === 0 ? (
           <div className="alerta alerta--ok" role="status">
-            Nenhuma das suas competições tem taxa de inscrição — não é preciso enviar comprovante
-            de pagamento.
+            {eventosDispensados.length > 0
+              ? 'A federação dispensou o comprovante de pagamento das suas competições — não é preciso enviar comprovante.'
+              : 'Nenhuma das suas competições tem taxa de inscrição — não é preciso enviar comprovante de pagamento.'}
           </div>
         ) : (
           <section aria-labelledby="enviar-comprovante">
@@ -145,7 +163,7 @@ export default async function ComprovantesPage({ searchParams }: Props) {
                     defaultValue={selecionado}
                     required
                   >
-                    {eventosComTaxa.map(([chave, grupo]) => {
+                    {eventosParaComprovante.map(([chave, grupo]) => {
                       const lista = comprovantes.get(chave)
                       const quantos = lista?.length ?? 0
                       const falta = grupo.inscricoes.some((inscricao) =>
@@ -192,6 +210,36 @@ export default async function ComprovantesPage({ searchParams }: Props) {
             </div>
           </section>
         )}
+
+        {eventosDispensados.length > 0 ? (
+          <section aria-labelledby="dispensados">
+            <h2 id="dispensados" className="eyebrow">
+              Dispensado pela federação
+            </h2>
+            <div className="card card--pad" style={{ marginTop: 12, display: 'grid', gap: 10 }}>
+              {eventosDispensados.map(([chave, grupo]) => (
+                <div
+                  key={chave}
+                  style={{
+                    alignItems: 'baseline',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <strong>{nomeDoEvento(grupo.evento)}</strong>
+                  <span className="tag tag--cinza">Comprovante dispensado</span>
+                </div>
+              ))}
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                A federação liberou{' '}
+                {eventosDispensados.length === 1 ? 'esta competição' : 'estas competições'} sem
+                exigir o comprovante de pagamento — não é preciso fazer nada.
+              </p>
+            </div>
+          </section>
+        ) : null}
 
         {eventosComComprovante.length > 0 ? (
           <section aria-labelledby="comprovantes-enviados">

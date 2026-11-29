@@ -1,7 +1,9 @@
 import type {
+  CollectionAfterChangeHook,
   CollectionAfterReadHook,
   CollectionBeforeChangeHook,
   CollectionConfig,
+  Validate,
 } from 'payload'
 import { APIError } from 'payload'
 import { donoDaInscricao, doPainel, isAdmin, isAdminUser } from '../access'
@@ -10,10 +12,11 @@ import { normalizarCpf } from '../lib/cpf'
 import { CAMPO_COMPROVANTE, STATUS_INSCRICAO } from '../lib/constants'
 import { categoriaPesoDeRespostas } from '../lib/inscricoes/categoria-peso'
 import {
+  comprovanteFoiDispensado,
   ehComprovantePagamento,
+  eventoCobraInscricao,
   statusTemPendenciaDeComprovante,
 } from '../lib/inscricoes/comprovante-regra'
-import { eventoCobraInscricao } from '../lib/inscricoes/comprovante-regra'
 import { gerarCsvInscricoes, respostaCsv } from '../lib/inscricoes/exportacao'
 import { gerarProtocolo } from '../lib/inscricoes/protocolo'
 import { auditarAcesso, registrarAcesso } from '../lib/lgpd/auditoria'
@@ -27,7 +30,18 @@ const somarMeses = (data: Date, meses: number): Date => {
   return resultado
 }
 
-const preparaInscricao: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
+/** A dispensa do comprovante exige um motivo — é o registro do porquê liberou. */
+const exigeMotivoDispensa: Validate = (valor, { data }) =>
+  (data as { comprovanteDispensado?: boolean } | undefined)?.comprovanteDispensado && !valor
+    ? 'Escolha o motivo da dispensa.'
+    : true
+
+const preparaInscricao: CollectionBeforeChangeHook = async ({
+  data,
+  operation,
+  originalDoc,
+  req,
+}) => {
   // Categoria de peso: a resposta do formulário é a fonte da verdade. Guardar
   // em campo próprio permite filtrar/ordenar no painel e exportar no CSV sem
   // abrir o JSON de respostas. Se o valor já veio preenchido (correção feita
@@ -35,6 +49,51 @@ const preparaInscricao: CollectionBeforeChangeHook = async ({ data, operation, r
   if (!data?.categoriaPeso) {
     const categoriaPeso = categoriaPesoDeRespostas(data?.respostas)
     if (categoriaPeso) data.categoriaPeso = categoriaPeso
+  }
+
+  // Dispensa do comprovante (homologação sem pagamento): a decisão é do painel
+  // e fica registrada com autor e data. Desmarcar limpa os três campos — não
+  // sobra um motivo órfão dizendo que a inscrição foi liberada.
+  //
+  // `herdandoDispensa` vem do hook de propagação: os valores chegam copiados de
+  // outra inscrição do mesmo atleta/evento e o autor/data originais não podem
+  // ser trocados por quem só está adicionando uma categoria.
+  if (!req.context?.herdandoDispensa && data?.comprovanteDispensado !== undefined) {
+    const dispensado = data.comprovanteDispensado === true
+    const jaDispensado = originalDoc?.comprovanteDispensado === true
+
+    if (dispensado && !jaDispensado) {
+      data.dispensaEm = new Date().toISOString()
+      data.dispensaPor = req.user?.collection === 'users' ? req.user.id : null
+
+      // Homologar sem comprovante também homologa a inscrição: a federação não
+      // fica com uma inscrição liberada presa em "Recebida". Um status escolhido
+      // na mesma edição (diferente do atual) é respeitado. Irmãs atualizadas pela
+      // propagação recebem só a dispensa — a situação de cada categoria continua
+      // sendo uma decisão à parte.
+      const statusAtual = originalDoc?.status
+      const statusInalterado = data.status === undefined || data.status === statusAtual
+      if (
+        !req.context?.propagandoDispensa &&
+        statusInalterado &&
+        (statusAtual === 'recebida' || statusAtual === 'em-analise')
+      ) {
+        data.status = 'aprovada'
+      }
+    }
+
+    // Já dispensada: autor e data são do primeiro salvamento e não mudam em
+    // edições posteriores da inscrição.
+    if (dispensado && jaDispensado) {
+      data.dispensaEm = originalDoc?.dispensaEm ?? data.dispensaEm ?? null
+      data.dispensaPor = originalDoc?.dispensaPor ?? data.dispensaPor ?? null
+    }
+
+    if (!dispensado) {
+      data.dispensaEm = null
+      data.dispensaPor = null
+      data.motivoDispensa = null
+    }
   }
 
   if (operation !== 'create') {
@@ -87,6 +146,128 @@ const completaCategoriaPeso: CollectionAfterReadHook = ({ doc }) => {
 }
 
 /**
+ * Leva a dispensa do comprovante para as outras inscrições do atleta no evento.
+ *
+ * O comprovante de pagamento é do **atleta na competição**, não da categoria: se
+ * a federação liberou a inscrição de alguém da equipe (ou uma cortesia) em
+ * Sub-20, a mesma liberação vale para a inscrição dele em Adulto. Sem isso, a
+ * área do atleta continuaria cobrando comprovante na outra categoria.
+ *
+ * O update dos irmãos roda com `context.propagandoDispensa` para este hook não
+ * se chamar de novo em loop. Falha em um irmão não derruba o salvamento
+ * principal — fica no log do painel.
+ */
+const propagaDispensa: CollectionAfterChangeHook = async ({ doc, operation, previousDoc, req }) => {
+  if (req.context?.propagandoDispensa) return doc
+
+  const atletaId = typeof doc.atleta === 'object' ? doc.atleta?.id : doc.atleta
+  const eventoId = typeof doc.evento === 'object' ? doc.evento?.id : doc.evento
+  if (atletaId == null || eventoId == null) return doc
+
+  // Inscrição nova num evento em que a federação já dispensou o comprovante
+  // (outra categoria de idade) herda a liberação: a dispensa é do atleta na
+  // competição, e sem isso a nova categoria voltaria a cobrar comprovante.
+  if (operation === 'create' && !comprovanteFoiDispensado(doc)) {
+    const { docs } = await req.payload.find({
+      collection: 'inscricoes',
+      where: {
+        and: [
+          { atleta: { equals: atletaId } },
+          { evento: { equals: eventoId } },
+          { id: { not_equals: doc.id } },
+          { comprovanteDispensado: { equals: true } },
+          { status: { not_equals: 'cancelada' } },
+        ],
+      },
+      limit: 1,
+      depth: 0,
+      overrideAccess: true,
+    })
+
+    const referencia = docs[0]
+    if (referencia) {
+      try {
+        await req.payload.update({
+          req,
+          collection: 'inscricoes',
+          id: doc.id,
+          data: {
+            comprovanteDispensado: true,
+            motivoDispensa: referencia.motivoDispensa,
+            dispensaEm: referencia.dispensaEm,
+            dispensaPor: referencia.dispensaPor,
+          },
+          // `herdandoDispensa` preserva o autor/data originais no beforeChange.
+          context: { propagandoDispensa: true, herdandoDispensa: true },
+          overrideAccess: true,
+        })
+
+        // O chamador (server action) recebe o doc já com a dispensa.
+        doc.comprovanteDispensado = true
+        doc.motivoDispensa = referencia.motivoDispensa
+        doc.dispensaEm = referencia.dispensaEm
+        doc.dispensaPor = referencia.dispensaPor
+      } catch (erro) {
+        req.payload.logger.error({
+          err: erro,
+          msg: `Falha ao herdar a dispensa de comprovante na inscrição ${doc.id}`,
+        })
+      }
+    }
+
+    return doc
+  }
+
+  const dispensado = comprovanteFoiDispensado(doc)
+  if (dispensado === comprovanteFoiDispensado(previousDoc ?? {})) return doc
+
+  const { docs: irmaos } = await req.payload.find({
+    collection: 'inscricoes',
+    where: {
+      and: [
+        { atleta: { equals: atletaId } },
+        { evento: { equals: eventoId } },
+        { id: { not_equals: doc.id } },
+        { status: { not_equals: 'cancelada' } },
+      ],
+    },
+    limit: 100,
+    depth: 0,
+    overrideAccess: true,
+  })
+
+  for (const irmao of irmaos) {
+    if (comprovanteFoiDispensado(irmao) === dispensado) continue
+
+    try {
+      await req.payload.update({
+        // Mesma transação do save principal: sem `req`, o banco trava a linha.
+        req,
+        collection: 'inscricoes',
+        id: irmao.id,
+        data: dispensado
+          ? {
+              comprovanteDispensado: true,
+              motivoDispensa: doc.motivoDispensa,
+              dispensaEm: doc.dispensaEm,
+              dispensaPor: doc.dispensaPor,
+            }
+          : { comprovanteDispensado: false, motivoDispensa: null },
+        context: { propagandoDispensa: true },
+        overrideAccess: true,
+      })
+    } catch (erro) {
+      req.payload.logger.error({
+        err: erro,
+        msg: `Falha ao propagar a dispensa de comprovante para a inscrição ${irmao.id}`,
+      })
+    }
+  }
+
+  return doc
+}
+
+/**
  * Campo virtual do painel: marca a inscrição como pendente de comprovante.
  *
  * Só roda para usuários do painel. A área do atleta calcula a pendência na
@@ -101,6 +282,13 @@ const calculaComprovantePendente: CollectionAfterReadHook = async ({ doc, req })
 
   if (!statusTemPendenciaDeComprovante(String(doc.status ?? ''))) {
     doc.situacaoComprovante = '—'
+    return doc
+  }
+
+  // Dispensa do painel (equipe da federação, cortesia, pagamento conferido
+  // fora do sistema): não há comprovante a cobrar, mesmo com a inscrição ativa.
+  if (comprovanteFoiDispensado(doc)) {
+    doc.situacaoComprovante = 'Dispensado'
     return doc
   }
 
@@ -182,7 +370,7 @@ export const Inscricoes: CollectionConfig = {
     ],
     listSearchableFields: ['protocolo', 'categoriaPeso'],
     description:
-      'Dados pessoais: leia só o necessário e registre o motivo do acesso. Use o bloco "Exportar inscrições" no topo para baixar o CSV de um evento.',
+      'Dados pessoais: leia só o necessário e registre o motivo do acesso. Use o bloco "Exportar inscrições" no topo para baixar o CSV de um evento. Para homologar sem comprovante (equipe da federação, cortesia ou pagamento conferido fora), marque "Homologar sem comprovante de pagamento" na barra lateral.',
     components: {
       beforeListTable: ['/components/admin/ExportarInscricoesEvento#ExportarInscricoesEvento'],
     },
@@ -271,6 +459,7 @@ export const Inscricoes: CollectionConfig = {
   ],
   hooks: {
     afterRead: [completaCategoriaPeso, calculaComprovantePendente],
+    afterChange: [propagaDispensa],
     afterOperation: [auditarAcesso('inscricoes')],
     beforeChange: [preparaInscricao],
   },
@@ -482,7 +671,56 @@ export const Inscricoes: CollectionConfig = {
         position: 'sidebar',
         readOnly: true,
         description:
-          'Calculado automaticamente: "Pendente" quando a inscrição está ativa e não tem comprovante de pagamento; "Enviado" quando já tem; "—" quando a inscrição está encerrada. Não é uma coluna do banco.',
+          'Calculado automaticamente: "Pendente" quando a inscrição está ativa e não tem comprovante de pagamento; "Enviado" quando já tem; "Dispensado" quando o painel liberou a inscrição sem comprovante; "—" quando a inscrição está encerrada ou o evento não cobra taxa. Não é uma coluna do banco.',
+      },
+    },
+    {
+      name: 'comprovanteDispensado',
+      label: 'Homologar sem comprovante de pagamento',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        position: 'sidebar',
+        description:
+          'Libera a inscrição sem exigir o comprovante: equipe da federação, cortesia/convite ou pagamento conferido fora do sistema. Ao marcar, a situação vira "Aprovada" se ainda estiver "Recebida" ou "Em análise". A dispensa vale para todas as inscrições do atleta neste evento.',
+      },
+    },
+    {
+      name: 'motivoDispensa',
+      label: 'Motivo da dispensa',
+      type: 'select',
+      options: [
+        { label: 'Equipe da federação', value: 'equipe-federacao' },
+        { label: 'Isenção da taxa (cortesia/convite)', value: 'isencao-taxa' },
+        { label: 'Pagamento conferido fora do sistema', value: 'pago-fora' },
+        { label: 'Outro (explicar nas observações internas)', value: 'outro' },
+      ],
+      validate: exigeMotivoDispensa,
+      admin: {
+        position: 'sidebar',
+        condition: (data) => Boolean(data?.comprovanteDispensado),
+      },
+    },
+    {
+      name: 'dispensaEm',
+      label: 'Dispensa registrada em',
+      type: 'date',
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        condition: (data) => Boolean(data?.comprovanteDispensado),
+        date: { pickerAppearance: 'dayAndTime' },
+      },
+    },
+    {
+      name: 'dispensaPor',
+      label: 'Dispensa registrada por',
+      type: 'relationship',
+      relationTo: 'users',
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        condition: (data) => Boolean(data?.comprovanteDispensado),
       },
     },
     {

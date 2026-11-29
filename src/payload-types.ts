@@ -429,7 +429,7 @@ export interface Competicao {
    */
   limiteVagas?: number | null;
   /**
-   * Taxa cobrada por inscrição. Vazio ou 0 = evento sem cobrança: ninguém precisa enviar comprovante de pagamento.
+   * Taxa cobrada por inscrição. Vazio ou 0 = evento sem cobrança: ninguém precisa enviar comprovante de pagamento. Atenção: o valor só aparece em destaque no formulário quando a taxa é única. Se ela varia por categoria ou modalidade, mantenha aqui um valor de referência (para a cobrança existir) e coloque a tabela de taxas nas instruções do formulário — o valor fixo não é exibido.
    */
   valorInscricao?: number | null;
   /**
@@ -1259,6 +1259,9 @@ export interface Atleta {
    * Guardado cifrado. Revelação auditada na Fase 2.
    */
   cpfMascara?: string | null;
+  /**
+   * O atleta pode corrigir em Meus dados, no site. No painel, só um administrador altera.
+   */
   dataNascimento: string;
   /**
    * Usado para definir a categoria de peso nas inscrições. O atleta informa no cadastro e, depois, só a federação altera.
@@ -1303,7 +1306,7 @@ export interface Atleta {
   collection: 'atletas';
 }
 /**
- * Dados pessoais: leia só o necessário e registre o motivo do acesso. Use o bloco "Exportar inscrições" no topo para baixar o CSV de um evento.
+ * Dados pessoais: leia só o necessário e registre o motivo do acesso. Use o bloco "Exportar inscrições" no topo para baixar o CSV de um evento. Para homologar sem comprovante (equipe da federação, cortesia ou pagamento conferido fora), marque "Homologar sem comprovante de pagamento" na barra lateral.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "inscricoes".
@@ -1382,9 +1385,16 @@ export interface Inscricao {
   };
   menorDeIdade?: boolean | null;
   /**
-   * Calculado automaticamente: "Pendente" quando a inscrição está ativa e não tem comprovante de pagamento; "Enviado" quando já tem; "—" quando a inscrição está encerrada. Não é uma coluna do banco.
+   * Calculado automaticamente: "Pendente" quando a inscrição está ativa e não tem comprovante de pagamento; "Enviado" quando já tem; "Dispensado" quando o painel liberou a inscrição sem comprovante; "—" quando a inscrição está encerrada ou o evento não cobra taxa. Não é uma coluna do banco.
    */
   situacaoComprovante?: string | null;
+  /**
+   * Libera a inscrição sem exigir o comprovante: equipe da federação, cortesia/convite ou pagamento conferido fora do sistema. Ao marcar, a situação vira "Aprovada" se ainda estiver "Recebida" ou "Em análise". A dispensa vale para todas as inscrições do atleta neste evento.
+   */
+  comprovanteDispensado?: boolean | null;
+  motivoDispensa?: ('equipe-federacao' | 'isencao-taxa' | 'pago-fora' | 'outro') | null;
+  dispensaEm?: string | null;
+  dispensaPor?: (number | null) | User;
   /**
    * Calculado a partir do prazo do formulário. O expurgo automático entra na Fase 2.
    */
@@ -2295,6 +2305,10 @@ export interface InscricoesSelect<T extends boolean = true> {
       };
   menorDeIdade?: T;
   situacaoComprovante?: T;
+  comprovanteDispensado?: T;
+  motivoDispensa?: T;
+  dispensaEm?: T;
+  dispensaPor?: T;
   retencaoAte?: T;
   motivoRejeicao?: T;
   observacoesInternas?: T;

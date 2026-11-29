@@ -9,7 +9,15 @@ import { labelOf, STATUS_INSCRICAO } from '@/lib/constants'
 import { decifrar, ehCifrado } from '@/lib/crypto/campos'
 import { mascararCpf } from '@/lib/cpf'
 import { dataCurta, dataLonga, tamanhoArquivo } from '@/lib/format'
-import { categoriaPesoDaInscricao, ehCategoriaPeso } from '@/lib/inscricoes/categoria-peso'
+import {
+  categoriaPesoDaInscricao,
+  ehCategoriaIdade,
+  ehCategoriaPeso,
+} from '@/lib/inscricoes/categoria-peso'
+import {
+  rotuloCategoriaIdade,
+  rotuloCategoriaPeso,
+} from '@/lib/inscricoes/categorias-rotulo'
 import {
   formularioPublicado,
   inscricoesDoAtletaNoEvento,
@@ -52,7 +60,17 @@ const TOM: Record<string, string> = {
 }
 
 const exibir = (s: Snapshot): string => {
-  if (s.exibicao) return s.exibicao
+  if (s.exibicao) {
+    // Categorias seguem o padrão do site: idade com a faixa entre parênteses e
+    // peso só com os kg — inclusive em inscrições gravadas antes do padrão.
+    if (ehCategoriaIdade({ campo: s.campo, rotulo: s.rotulo })) {
+      return rotuloCategoriaIdade(s.exibicao)
+    }
+    if (ehCategoriaPeso({ campo: s.campo, rotulo: s.rotulo })) {
+      return rotuloCategoriaPeso(s.exibicao)
+    }
+    return s.exibicao
+  }
   if (typeof s.valor === 'boolean') return s.valor ? 'Sim' : 'Não'
   if (Array.isArray(s.valor)) return s.valor.join(', ')
   if (s.tipo === 'data' && typeof s.valor === 'string') return dataLonga(s.valor)
@@ -85,7 +103,8 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
     ? await comprovantesDoEvento(atleta.id, evento.id)
     : []
   const pendenteComprovante = estaPendenteDeComprovante(inscricao, comprovantes, evento)
-  const categoriaPeso = categoriaPesoDaInscricao(inscricao)
+  // Peso no padrão do site: "95 kg" em vez de "Sub-20, Adulto e Master — 95 kg".
+  const categoriaPeso = rotuloCategoriaPeso(categoriaPesoDaInscricao(inscricao)) || null
   // Cursos e eventos podem não pedir categoria de peso: nesse caso não há o
   // que cobrar do atleta nem o que exibir como "não informada".
   const formulario = typeof inscricao.formulario === 'object' ? inscricao.formulario : null
@@ -195,6 +214,16 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
             Inscrição cancelada.
           </div>
         ) : null}
+        {sp.enviada ? (
+          <div className="alerta alerta--ok" role="status">
+            <strong>
+              {inscricoesDoEvento.length > 1 ? 'Inscrições enviadas.' : 'Inscrição enviada.'}
+            </strong>{' '}
+            {inscricoesDoEvento.length > 1
+              ? `Cada categoria de idade tem o próprio protocolo e o próprio comprovante de inscrição, enviado por e-mail. Eles estão disponíveis abaixo.`
+              : 'O comprovante de inscrição está disponível abaixo, para consultar ou baixar quando quiser — e também segue para o seu e-mail.'}
+          </div>
+        ) : null}
         {sp.erro === 'status' ? (
           <div className="alerta alerta--erro" role="alert">
             Esta inscrição não pode mais ser cancelada por aqui. Fale com a federação.
@@ -271,6 +300,43 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
           </section>
         ) : null}
 
+        <section aria-labelledby="comprovante-inscricao">
+          <h2 id="comprovante-inscricao" style={{ fontSize: 20 }}>
+            Comprovante de inscrição
+          </h2>
+          <div className="card card--pad" style={{ marginTop: 12, display: 'grid', gap: 14 }}>
+            <p style={{ margin: 0 }}>
+              Documento emitido pela federação que confirma esta inscrição — com protocolo, evento
+              e categorias. Fica guardado aqui a qualquer momento, também para apresentar na
+              pesagem.
+            </p>
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+              Não é o comprovante de pagamento da taxa: esse é enviado por você em{' '}
+              <Link href={`/area/comprovantes?inscricao=${inscricao.protocolo}`}>Comprovantes</Link>
+              .
+            </p>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <a
+                href={`/area/inscricoes/${inscricao.protocolo}/comprovante`}
+                className="btn btn--azul"
+                rel="noopener"
+                target="_blank"
+              >
+                <Icon name="documento" size={18} />
+                Ver comprovante
+              </a>
+              <a
+                href={`/area/inscricoes/${inscricao.protocolo}/comprovante?baixar=1`}
+                className="btn btn--contorno"
+                download={`comprovante-inscricao-${inscricao.protocolo}.pdf`}
+              >
+                <Icon name="download" size={16} />
+                Baixar PDF
+              </a>
+            </div>
+          </div>
+        </section>
+
         <section aria-labelledby="respostas">
           <h2 id="respostas" style={{ fontSize: 20 }}>
             O que você respondeu
@@ -309,7 +375,12 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
             Comprovante de pagamento
           </h2>
           <div className="card card--pad" style={{ marginTop: 12, display: 'grid', gap: 14 }}>
-            {pendenteComprovante ? (
+            {inscricao.comprovanteDispensado ? (
+              <div className="alerta alerta--ok" role="status" style={{ margin: 0 }}>
+                <strong>Comprovante dispensado pela federação.</strong> Esta inscrição foi liberada
+                sem o comprovante de pagamento — não é preciso enviar nada.
+              </div>
+            ) : pendenteComprovante ? (
               <div className="alerta alerta--erro" role="status" style={{ margin: 0 }}>
                 <strong>Comprovante pendente.</strong> Nenhum comprovante de pagamento foi
                 enviado para esta inscrição. Envie um PDF ou uma foto (JPG/PNG) para regularizar.
@@ -341,7 +412,7 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
               </div>
             )}
 
-            {inscricao.status !== 'cancelada' ? (
+            {inscricao.status !== 'cancelada' && !inscricao.comprovanteDispensado ? (
               <div>
                 <Link
                   href={`/area/comprovantes?inscricao=${inscricao.protocolo}`}

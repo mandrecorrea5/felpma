@@ -1,9 +1,7 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import PDFDocument from 'pdfkit'
-import sharp from 'sharp'
-import type { ConfiguracoesSite, Media } from '@/payload-types'
+import type { ConfiguracoesSite } from '@/payload-types'
 import { dataLonga } from '@/lib/format'
+import { logoEmPng } from '@/lib/pdf/logo'
 
 /**
  * Geração do PDF do edital no padrão da FELP-MA.
@@ -90,30 +88,6 @@ const paragrafosDe = (texto?: null | string): string[] =>
     .split(/\n{2,}/)
     .map((p) => p.replace(/\s*\n\s*/g, ' ').trim())
     .filter(Boolean)
-
-const arquivoDoLogo = (config: ConfiguracoesSite | null): null | string => {
-  const logo = config?.logo
-  if (!logo || typeof logo !== 'object') return null
-  const media = logo as Media
-  if (!media.filename) return null
-  const caminho = path.join(process.cwd(), 'media', media.filename)
-  return fs.existsSync(caminho) ? caminho : null
-}
-
-const logoEmPng = async (config: ConfiguracoesSite | null): Promise<Buffer | null> => {
-  const caminho = arquivoDoLogo(config)
-  if (!caminho) return null
-  try {
-    // O PDFKit só embute PNG/JPEG. Converter também aceita WebP e normaliza o
-    // tamanho, sem depender do formato em que a logo foi enviada.
-    return await sharp(fs.readFileSync(caminho))
-      .resize({ width: 360, withoutEnlargement: true })
-      .png()
-      .toBuffer()
-  } catch {
-    return null
-  }
-}
 
 const dataOuPlaceholder = (valor?: null | string): string =>
   valor ? dataLonga(valor) : '____ de ____________ de ____'

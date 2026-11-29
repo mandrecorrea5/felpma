@@ -42,3 +42,17 @@ export const ehComprovantePagamento = (
 export const eventoCobraInscricao = (evento: {
   valorInscricao?: null | number
 } | null | undefined): boolean => Number(evento?.valorInscricao ?? 0) > 0
+
+/**
+ * A federação dispensou o comprovante de pagamento?
+ *
+ * É a homologação sem pagamento: equipe da federação, cortesia/convite ou
+ * pagamento conferido fora do sistema. A decisão é do painel e vale para todas
+ * as inscrições do atleta na competição — o comprovante já é por competição, não
+ * por categoria. Dispensa não é o mesmo que comprovante enviado: o painel
+ * distingue os dois estados ("Dispensado" × "Enviado") para a federação saber o
+ * que foi conferido de fato.
+ */
+export const comprovanteFoiDispensado = (inscricao: {
+  comprovanteDispensado?: boolean | null
+}): boolean => inscricao.comprovanteDispensado === true

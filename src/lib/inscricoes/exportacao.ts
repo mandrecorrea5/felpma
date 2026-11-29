@@ -3,7 +3,8 @@ import { labelOf, STATUS_INSCRICAO } from '@/lib/constants'
 import { decifrar, ehCifrado } from '@/lib/crypto/campos'
 import { formatarCpf } from '@/lib/cpf'
 import { dataHora } from '@/lib/format'
-import { categoriaPesoDaInscricao, ehCategoriaPeso } from './categoria-peso'
+import { categoriaPesoDaInscricao, ehCategoriaIdade, ehCategoriaPeso } from './categoria-peso'
+import { rotuloCategoriaIdade, rotuloCategoriaPeso } from './categorias-rotulo'
 import type { CampoFormulario } from './validacao'
 
 /**
@@ -86,7 +87,16 @@ const comoSnapshot = (respostas: Inscricao['respostas']): Snapshot[] =>
     : []
 
 const valorSnapshot = (snapshot: Snapshot): string => {
-  if (snapshot.exibicao) return snapshot.exibicao
+  if (snapshot.exibicao) {
+    // Padrão do site também na planilha: idade com a faixa e peso só com os kg.
+    if (ehCategoriaIdade({ campo: snapshot.campo, rotulo: snapshot.rotulo })) {
+      return rotuloCategoriaIdade(snapshot.exibicao)
+    }
+    if (ehCategoriaPeso({ campo: snapshot.campo, rotulo: snapshot.rotulo })) {
+      return rotuloCategoriaPeso(snapshot.exibicao)
+    }
+    return snapshot.exibicao
+  }
   if (snapshot.cifrado && typeof snapshot.valor === 'string') {
     const claro = decifra(snapshot.valor)
     try {
@@ -177,7 +187,7 @@ const linhaDe = (
     cidade: atleta?.cidade ?? '',
     uf: atleta?.uf ?? '',
     idade: inscricao.idadeNaInscricao != null ? String(inscricao.idadeNaInscricao) : '',
-    categoriaPeso: categoriaPesoDaInscricao(inscricao) ?? '',
+    categoriaPeso: rotuloCategoriaPeso(categoriaPesoDaInscricao(inscricao)) ?? '',
     menor: inscricao.menorDeIdade ? 'Sim' : 'Não',
     responsavel: responsavel.nome ?? '',
     parentesco: responsavel.parentesco ?? '',

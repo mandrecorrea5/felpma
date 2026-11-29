@@ -133,7 +133,12 @@ export type FormularioDoPainel = {
 }
 
 export type PainelDoAtleta = {
-  /** Formulários que o atleta pode preencher agora, do prazo mais curto para o mais longo. */
+  /**
+   * Formulários que o atleta pode preencher agora, do prazo mais curto para o
+   * mais longo. Evento em que ele já tem inscrição ativa **não entra** aqui: ela
+   * já aparece em "Formulários preenchidos", e outra categoria de idade se
+   * adiciona pelo botão da inscrição existente.
+   */
   disponiveis: FormularioDoPainel[]
   /** Formulários cuja janela ainda vai abrir (informativo, sem botão de preencher). */
   emBreve: FormularioDoPainel[]
@@ -229,8 +234,11 @@ export async function painelDoAtleta(atletaId: number | string): Promise<PainelD
 
   return {
     porEvento: new Map(itens.map((item) => [String(item.evento.id), item])),
+    // Quem já se inscreveu não vê o evento de novo como "disponível": o
+    // formulário preenchido está logo abaixo e é por ele que se adiciona outra
+    // categoria de idade. Inscrição cancelada não conta — aí o evento volta.
     disponiveis: itens
-      .filter((i) => i.estado.podeInscrever)
+      .filter((i) => i.estado.podeInscrever && !inscricaoPorEvento.has(String(i.evento.id)))
       .sort((a, b) => (a.evento.inscricoesAte ?? '').localeCompare(b.evento.inscricoesAte ?? '')),
     emBreve: itens
       .filter((i) => i.estado.estado === 'em-breve' && !inscricaoPorEvento.has(String(i.evento.id)))

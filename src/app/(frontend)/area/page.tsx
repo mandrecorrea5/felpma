@@ -6,6 +6,7 @@ import { exigirAtleta } from '@/lib/atleta/guarda'
 import { labelOf, STATUS_INSCRICAO } from '@/lib/constants'
 import { dataCurta, periodo } from '@/lib/format'
 import { categoriaPesoDaInscricao } from '@/lib/inscricoes/categoria-peso'
+import { rotuloCategoriaPeso } from '@/lib/inscricoes/categorias-rotulo'
 import {
   comprovantesDoAtleta,
   estaPendenteDeComprovante,
@@ -59,6 +60,15 @@ export default async function AreaPage({ searchParams }: Props) {
     ? (painel.inscricoes.find((i) => typeof i.evento === 'object' && i.evento?.slug === retomar) ??
       null)
     : null
+  // Já inscrito, o evento sai da lista de disponíveis — mas se o formulário ainda
+  // aceita outra categoria de idade, o caminho é o botão da inscrição existente.
+  const eventoRetomar =
+    inscricaoRetomar && typeof inscricaoRetomar.evento === 'object'
+      ? inscricaoRetomar.evento
+      : null
+  const podeAdicionarCategoriaRetomar = Boolean(
+    eventoRetomar && painel.porEvento.get(String(eventoRetomar.id))?.estado.podeInscrever,
+  )
 
   return (
     <>
@@ -133,6 +143,13 @@ export default async function AreaPage({ searchParams }: Props) {
                   Ver a inscrição {inscricaoRetomar.protocolo}
                 </Link>
                 .
+                {podeAdicionarCategoriaRetomar ? (
+                  <>
+                    {' '}
+                    Para competir em outra categoria de idade, use{' '}
+                    <strong>Adicionar categoria</strong> na inscrição.
+                  </>
+                ) : null}
               </>
             ) : emBreveRetomar ? (
               <>
@@ -155,9 +172,21 @@ export default async function AreaPage({ searchParams }: Props) {
 
           {disponiveis.length === 0 ? (
             <div className="empty">
-              Nenhum formulário aberto no momento. Acompanhe o{' '}
-              <Link href="/calendario">calendário de competições</Link> para saber quando as
-              próximas inscrições abrirem.
+              {painel.inscricoes.length > 0 ? (
+                <>
+                  Você já preencheu os formulários abertos no momento — eles estão em{' '}
+                  <strong>Formulários preenchidos</strong>, logo abaixo. Para competir em outra
+                  categoria de idade, use <strong>Adicionar categoria</strong> na inscrição.
+                  Acompanhe o <Link href="/calendario">calendário de competições</Link> para saber
+                  quando as próximas inscrições abrirem.
+                </>
+              ) : (
+                <>
+                  Nenhum formulário aberto no momento. Acompanhe o{' '}
+                  <Link href="/calendario">calendário de competições</Link> para saber quando as
+                  próximas inscrições abrirem.
+                </>
+              )}
             </div>
           ) : (
             <div className="form-grid">
@@ -207,7 +236,7 @@ export default async function AreaPage({ searchParams }: Props) {
               {painel.inscricoes.map((i) => {
                 const evento = typeof i.evento === 'object' ? i.evento : null
                 const quando = periodo(evento?.dataInicio, evento?.dataFim)
-                const categoriaPeso = categoriaPesoDaInscricao(i)
+                const categoriaPeso = rotuloCategoriaPeso(categoriaPesoDaInscricao(i)) || null
                 const pendente = estaPendenteDeComprovante(
                   i,
                   comprovantesDoEvento(i),
@@ -254,7 +283,14 @@ export default async function AreaPage({ searchParams }: Props) {
                     <span className={`status ${TOM[i.status] ?? 'status--blue'}`}>
                       {labelOf(STATUS_INSCRICAO, i.status)}
                     </span>
-                    {i.status !== 'cancelada' ? (
+                    {i.comprovanteDispensado ? (
+                      <span
+                        className="tag tag--cinza"
+                        title="A federação liberou esta inscrição sem exigir o comprovante de pagamento"
+                      >
+                        Comprovante dispensado
+                      </span>
+                    ) : i.status !== 'cancelada' ? (
                       <Link
                         href={`/area/comprovantes?inscricao=${i.protocolo}`}
                         className={
