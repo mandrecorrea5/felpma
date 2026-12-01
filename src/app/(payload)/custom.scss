@@ -1,0 +1,59 @@
+/*
+ * Estilos do painel.
+ *
+ * O painel herda o tema do Payload; aqui ficam só os pedaços que o tema não
+ * cobre — hoje, a tabela de conferência da importação de súmula.
+ */
+
+.importar-sumula {
+  &__rolagem {
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+
+  &__tabela {
+    border-collapse: collapse;
+    font-size: 13px;
+    width: 100%;
+
+    th,
+    td {
+      border-bottom: 1px solid var(--theme-elevation-100);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      background: var(--theme-elevation-50);
+      color: var(--theme-elevation-600);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    input[type='number'],
+    input[type='text'],
+    select {
+      background: var(--theme-elevation-0);
+      border: 1px solid var(--theme-elevation-200);
+      border-radius: 4px;
+      color: var(--theme-elevation-800);
+      font-size: 13px;
+      height: 30px;
+      padding: 0 8px;
+      width: 100%;
+    }
+
+    input[type='checkbox'] {
+      margin: 0;
+    }
+  }
+}

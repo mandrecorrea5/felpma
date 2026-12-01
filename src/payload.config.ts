@@ -42,6 +42,14 @@ export default buildConfig({
     components: {
       // Atalho para a fila de aprovação de cadastros de atleta.
       afterNavLinks: ['/components/admin/LinkPendentes#LinkPendentes'],
+      views: {
+        // Importação de súmula: lê PDF/planilha e monta as linhas do resultado.
+        importarResultado: {
+          Component: '/components/admin/ImportarResultado#ImportarResultado',
+          exact: true,
+          path: '/importar-resultado',
+        },
+      },
     },
     meta: { titleSuffix: ' · Painel FELPMA' },
     dateFormat: 'dd/MM/yyyy HH:mm',

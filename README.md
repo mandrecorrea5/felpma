@@ -248,6 +248,70 @@ clica em **Enviar inscrição**, no último passo:
 - Com o modal configurado, nada é gravado antes do clique em **Confirmar e enviar**. Sem
   arquivo e sem texto, o envio continua direto, como antes.
 
+## Resultados
+
+**Importe a súmula em vez de digitar.** Em **Competições › Resultados**, o bloco
+**Importar súmula** (e o botão **Importar linhas** dentro de um resultado já aberto) leva a
+`/admin/importar-resultado`. O fluxo é curto: escolher onde gravar, mandar o arquivo, conferir
+linha a linha e importar. Nada é gravado antes da conferência.
+
+![Tela de importação de súmula](.docs/e2e-importar-sumula.png)
+
+![Conferência das linhas lidas do PDF](.docs/e2e-importar-conferencia.png)
+
+### O que dá para mandar
+
+| Entrada | Quando usar |
+|---|---|
+| **PDF da súmula** | O mesmo arquivo que vai em *Súmula oficial (PDF)*. É o caminho normal: é o que a federação já publica. |
+| **Planilha `.xlsx`** | A exportação do owlcms ou a planilha que gerou o PDF. Mais fiel que o PDF: lê todas as abas com o mesmo cabeçalho (uma por sessão). |
+| **CSV/TSV** | Exportação de qualquer outra ferramenta. |
+| **Tabela colada** | Último recurso: cole direto do Excel/navegador, com a linha de títulos. |
+
+O leitor de PDF não procura texto solto: ele usa a posição de cada palavra na página para
+reconstruir a tabela (linhas pelo eixo Y, colunas pelo eixo X, grupos *Arranco/Arremesso/Total*
+pelo rótulo acima das tentativas). Por isso funciona com a súmula do owlcms, que tem cabeçalho
+em duas alturas (*Classifi* + *cação*) e células que não têm borda.
+
+### O que a aplicação entende
+
+- **Categoria do owlcms** — `U13 M 32` vira Sexo masculino, Sub-13 e `32 kg`; `INF W 40+` vira
+  Sub-13, feminino, `+40 kg`; `M35 70` vira Master, `70 kg`; `SR M >110` vira Sênior, `+110 kg`.
+  `YTH` entra como Sub-17 e `JR` como Sub-20. Quando a linha não traz sexo/categoria, vale a
+  **seção** acima dela (`U13 M 38`) — que pode atravessar páginas.
+- **Marcas** — `25,10`, `25.1` e `25,10 kg` são o mesmo número. `(12)` é tentativa perdida e não
+  entra no máximo; `-`, `N/T` e vazio viram 0 (bomb out), e o site mostra *N/T*.
+- **Nome** — sobrenome e nome separados viram *Nome SOBRENOME* (como a federação publica). Quando
+  o PDF cola os dois na mesma célula (`SALOMAO ALVES BRITO Davi`), a caixa alta separa o
+  sobrenome do nome próprio.
+- **Total** — usa o total da súmula; se não houver, soma arranco + arremesso.
+- **Colocação** — usa a classificação da súmula. Só calcula pelo total (dentro de
+  sexo + idade + peso) para as linhas que vieram sem posição; o *Recalcular a colocação* é opcional
+  e fica **desligado** por padrão, para não mexer na ordem oficial.
+- **Conferência** — cada linha pode ser corrigida na tela (atleta, clube, sexo, idade, peso, marcas)
+  e desmarcada se não for atleta. Avisos aparecem quando falta sexo/idade/peso, quando o total não
+  bate com arranco + arremesso, quando o peso corporal passa da categoria ou quando o atleta
+  repete na mesma categoria.
+- **Acrescentar × substituir** — importar o resultado masculino e depois o feminino no mesmo
+  documento é o caso comum: *Acrescentar às linhas atuais* ignora quem já está na mesma categoria
+  (nome + sexo + idade + peso), então importar o mesmo arquivo duas vezes não duplica.
+
+### Endpoints
+
+Ambos exigem sessão de **administrador** e são usados pela tela de importação:
+
+- `POST /api/resultados/analisar` — corpo `{ arquivo: { nome, base64 } | { nome, texto }, opcoes }`.
+  Devolve a grade lida, as linhas prontas e os avisos. **Não grava nada.**
+- `POST /api/resultados/importar` — corpo `{ resultadoId | novo, modo, linhas, recalcularColocacao }`.
+  Valida as linhas (nome, sexo, categoria de idade e de peso são obrigatórios), grava e revalida
+  o site.
+
+O código fica em `src/lib/importacao-resultados/`: `pdf.ts` (coordenadas), `planilha.ts`
+(XLSX/CSV/texto), `colunas.ts` (reconhecimento de cabeçalho), `categorias.ts` (códigos de
+categoria), `converter.ts` (grade → linhas) e `gravar.ts` (validação). O leitor de PDF usa o
+`pdfjs-dist` e a planilha usa o `exceljs`; os dois ficam fora do bundle do servidor
+(`serverExternalPackages`).
+
 ## Editais
 
 Em **Competições › Editais**, o edital é cadastrado como conteúdo estruturado — não é preciso
@@ -523,4 +587,5 @@ falha de envio com rate-limit de 5 minutos.
 | `pnpm migrate:create <nome>` | Gera migration a partir das mudanças nas coleções |
 | `pnpm migrate` | Aplica migrations pendentes manualmente |
 | `pnpm generate:types` | Atualiza `src/payload-types.ts` |
+| `pnpm testar:importacao <arquivo>` | Lê uma súmula (PDF/XLSX/CSV) e mostra as linhas e avisos, sem gravar |
 | `pnpm lint` / `pnpm typecheck` | Verificações de código |

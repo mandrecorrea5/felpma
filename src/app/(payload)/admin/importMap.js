@@ -23,9 +23,11 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BaixarEdital as BaixarEdital_632fd4f3febcc921631de04b552ccf54 } from '../../../components/admin/BaixarEdital'
 import { ResultadoRowLabel as ResultadoRowLabel_d741eb13e517cca6350fc18096b2bed7 } from '@/components/admin/ResultadoRowLabel'
+import { ImportarResultadoLink as ImportarResultadoLink_7fe940e7283e138fcb72dd70f4492d27 } from '../../../components/admin/ImportarResultadoLink'
 import { ExportarInscritos as ExportarInscritos_087c1f27e736daf284699048456a401d } from '../../../components/admin/ExportarInscritos'
 import { ExportarInscricoesEvento as ExportarInscricoesEvento_404fed73f468ae124891cb1f5ec86a37 } from '../../../components/admin/ExportarInscricoesEvento'
 import { LinkPendentes as LinkPendentes_56ea925ca220f8f1ff4e0b4f989a07cc } from '../../../components/admin/LinkPendentes'
+import { ImportarResultado as ImportarResultado_44e62ce06f90bdccb3a40033c2c94c68 } from '../../../components/admin/ImportarResultado'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -55,8 +57,10 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/components/admin/BaixarEdital#BaixarEdital": BaixarEdital_632fd4f3febcc921631de04b552ccf54,
   "@/components/admin/ResultadoRowLabel#ResultadoRowLabel": ResultadoRowLabel_d741eb13e517cca6350fc18096b2bed7,
+  "/components/admin/ImportarResultadoLink#ImportarResultadoLink": ImportarResultadoLink_7fe940e7283e138fcb72dd70f4492d27,
   "/components/admin/ExportarInscritos#ExportarInscritos": ExportarInscritos_087c1f27e736daf284699048456a401d,
   "/components/admin/ExportarInscricoesEvento#ExportarInscricoesEvento": ExportarInscricoesEvento_404fed73f468ae124891cb1f5ec86a37,
   "/components/admin/LinkPendentes#LinkPendentes": LinkPendentes_56ea925ca220f8f1ff4e0b4f989a07cc,
+  "/components/admin/ImportarResultado#ImportarResultado": ImportarResultado_44e62ce06f90bdccb3a40033c2c94c68,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

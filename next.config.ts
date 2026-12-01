@@ -48,9 +48,17 @@ const nextConfig: NextConfig = {
   },
   // O PDFKit lê os arquivos .afm das fontes embutidas em tempo de execução.
   // Sem externalizar, o bundler não copia esses arquivos para o standalone.
-  serverExternalPackages: ['pdfkit'],
+  // O leitor de súmula usa os mesmos cuidados: o pdf.js carrega o worker e as
+  // fontes em tempo de execução, e o ExcelJS é CommonJS com dependências
+  // grandes — os dois ficam fora do bundle do servidor.
+  serverExternalPackages: ['pdfkit', 'pdfjs-dist', 'exceljs'],
   outputFileTracingIncludes: {
-    '/*': ['./node_modules/pdfkit/js/data/**/*'],
+    '/*': [
+      './node_modules/pdfkit/js/data/**/*',
+      // O pdf.js carrega o worker em tempo de execução; sem este arquivo no
+      // standalone a importação de súmula em PDF não funciona em produção.
+      './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
+    ],
   },
   images: {
     localPatterns: [

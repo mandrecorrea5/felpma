@@ -512,7 +512,7 @@ export interface Documento {
   focalY?: number | null;
 }
 /**
- * Cada formulário pertence a um evento. Quem libera a inscrição no site é o evento, não o formulário. Abra um formulário para exportar os inscritos em CSV.
+ * Cada formulário pertence a um evento. Quem libera a inscrição no site é o evento, não o formulário. Abra um formulário para exportar os inscritos em CSV. Quando "Inscrições por atleta" é maior que 1, o campo de categoria de idade vira uma escolha múltipla — cada categoria marcada gera uma inscrição própria. O site mostra a idade com a faixa entre parênteses (ex.: "Sub-20 (18 a 20 anos)") e o peso só com os kg (ex.: "95 kg"), mesmo que a opção esteja escrita de outro jeito.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "formularios-inscricao".
@@ -1086,6 +1086,8 @@ export interface Convocacao {
   createdAt: string;
 }
 /**
+ * Um resultado por competição (ou por dia/sexo). Em vez de digitar atleta por atleta, use "Importar súmula" no topo da lista: a aplicação lê o PDF ou a planilha e monta as linhas.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "resultados".
  */
