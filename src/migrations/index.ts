@@ -16,6 +16,7 @@ import * as migration_20261124_191112_comprovante_por_evento from './20261124_19
 import * as migration_20261124_194213_valor_inscricao from './20261124_194213_valor_inscricao';
 import * as migration_20261125_040202_pix_inscricao from './20261125_040202_pix_inscricao';
 import * as migration_20261129_134236_dispensa_comprovante from './20261129_134236_dispensa_comprovante';
+import * as migration_20261201_185255_texto_destaque_por_evento from './20261201_185255_texto_destaque_por_evento';
 
 export const migrations = [
   {
@@ -106,6 +107,11 @@ export const migrations = [
   {
     up: migration_20261129_134236_dispensa_comprovante.up,
     down: migration_20261129_134236_dispensa_comprovante.down,
-    name: '20261129_134236_dispensa_comprovante'
+    name: '20261129_134236_dispensa_comprovante',
+  },
+  {
+    up: migration_20261201_185255_texto_destaque_por_evento.up,
+    down: migration_20261201_185255_texto_destaque_por_evento.down,
+    name: '20261201_185255_texto_destaque_por_evento'
   },
 ];

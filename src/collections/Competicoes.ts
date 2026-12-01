@@ -83,6 +83,15 @@ export const Competicoes: CollectionConfig = {
       admin: { description: 'Ex.: "Sub-15 a Sênior", "Sub-17", "Arbitragem".' },
     },
     {
+      name: 'chamada',
+      label: 'Texto de destaque (página inicial)',
+      type: 'textarea',
+      admin: {
+        description:
+          'Uma frase que aparece sob o nome do evento no carrossel da home. Cada slide mostra a sua. Em branco, o slide usa as categorias.',
+      },
+    },
+    {
       type: 'row',
       fields: [
         {

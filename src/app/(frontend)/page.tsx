@@ -100,6 +100,17 @@ export default async function HomePage() {
 
   const [principal, ...outras] = noticias
 
+  // O texto de destaque mora no evento (Competições › Texto de destaque), porque
+  // o carrossel mostra até três competições diferentes — um texto único no
+  // global pintava todos os slides e, quando o destaque escolhido vencia o
+  // prazo, continuava na home: era a chamada da AG Eletiva aparecendo sob
+  // "Cadastro de Árbitros".
+  const destaqueEscolhido =
+    home.destaque && typeof home.destaque === 'object' ? home.destaque : null
+  const idDestaque = destaqueEscolhido ? String(destaqueEscolhido.id) : null
+  const ehDestaqueEscolhido = (competicaoId: number | string, indice: number) =>
+    idDestaque ? String(competicaoId) === idDestaque : indice === 0
+
   // Cada destaque leva o próprio estado de inscrição: o mesmo botão que existe
   // hoje, só que por slide. O carrossel recebe tudo pronto do servidor.
   const slides = await Promise.all(
@@ -109,6 +120,7 @@ export default async function HomePage() {
         competicao.limiteVagas ? inscritosNoEvento(competicao) : Promise.resolve(0),
       ])
       const prazo = competicao.inscricoesAte ?? competicao.dataInicio
+      const doDestaque = ehDestaqueEscolhido(competicao.id, indice)
       return {
         competicao,
         estado: estadoInscricao(competicao, {
@@ -116,8 +128,14 @@ export default async function HomePage() {
           inscritos,
         }),
         dias: prazo ? diasAte(prazo) : null,
-        // A foto escolhida em Página inicial vale para o primeiro destaque.
-        foto: (indice === 0 ? home.fotoDestaque : null) ?? competicao.imagem,
+        // Linha de apoio do slide: o texto do próprio evento; sem ele, as
+        // categorias (ou a área) de quem está no slide.
+        lead:
+          competicao.chamada?.trim() ||
+          (competicao.categorias ? `Categorias: ${competicao.categorias}.` : '') ||
+          (competicao.area ? `Área: ${competicao.area}.` : '') ||
+          null,
+        foto: (doDestaque ? home.fotoDestaque : null) ?? competicao.imagem,
       }
     }),
   )
@@ -128,7 +146,7 @@ export default async function HomePage() {
       {slides.length > 0 ? (
         <CarrosselDestaques
           rotulos={slides.map((slide) => slide.competicao.nome)}
-          slides={slides.map(({ competicao, estado: estadoDestaque, dias, foto }) => (
+          slides={slides.map(({ competicao, estado: estadoDestaque, dias, lead, foto }) => (
             <div className="container hero__inner" key={competicao.id}>
               <div className="hero__texto">
               <span className="hero__badge">
@@ -136,11 +154,7 @@ export default async function HomePage() {
                 Próxima competição · {statusCompeticao(competicao).label}
               </span>
               <h1>{competicao.nome}</h1>
-              {home.textoDestaque || competicao.categorias ? (
-                <p className="hero__lead">
-                  {home.textoDestaque ?? `Categorias: ${competicao.categorias}.`}
-                </p>
-              ) : null}
+              {lead ? <p className="hero__lead">{lead}</p> : null}
               <div className="meta">
                 <span>
                   <Icon name="calendario" size={18} />

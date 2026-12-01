@@ -20,8 +20,16 @@ export const Home: GlobalConfig = {
           'Opcional. Sem escolha aqui, a home mostra a competição marcada como destaque ou a próxima competição estadual.',
       },
     },
-    { name: 'textoDestaque', label: 'Texto do destaque', type: 'textarea' },
-    { name: 'fotoDestaque', label: 'Foto do destaque', type: 'upload', relationTo: 'media' },
+    {
+      name: 'fotoDestaque',
+      label: 'Foto do destaque',
+      type: 'upload',
+      relationTo: 'media',
+      admin: {
+        description:
+          'Substitui a imagem da competição escolhida acima, só no slide dela. Sem escolha manual, vale para o primeiro slide. O texto de cada slide fica em Competições › Texto de destaque.',
+      },
+    },
     {
       name: 'chamadaFiliacao',
       label: 'Chamada de filiação',

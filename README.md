@@ -50,7 +50,7 @@ Também ficam disponíveis `sitemap.xml`, `robots.txt`, metadados de compartilha
 ### Regras automáticas úteis
 
 - **Status das competições**: no modo "Automático", o site mostra *Inscrições abertas*, *Em breve*, *Em andamento* ou *Encerrado* conforme as datas. Para *Convocação publicada*, *Adiado* ou *Cancelado*, escolha manualmente.
-- **Destaque da home**: um carrossel com até 3 competições, em ordem de prazo — a escolhida em *Página inicial* primeiro, depois as marcadas como "Destaque na página inicial" e, se faltar, as próximas. **Evento encerrado sai sozinho**: a data de término corta o destaque, inclusive o escolhido manualmente. Gira a cada 7 s, pausa no hover/foco e não gira com `prefers-reduced-motion`.
+- **Destaque da home**: um carrossel com até 3 competições, em ordem de prazo — a escolhida em *Página inicial* primeiro, depois as marcadas como "Destaque na página inicial" e, se faltar, as próximas. **Evento encerrado sai sozinho**: a data de término corta o destaque, inclusive o escolhido manualmente. Gira a cada 7 s, pausa no hover/foco e não gira com `prefers-reduced-motion`. Cada slide mostra o **Texto de destaque** da própria competição; em branco, mostra as categorias (ou a área).
 - **Botão de ação no calendário**: *Ver resultados* (se houver resultado ligado) → *Inscrever atleta* (se inscrições abertas; usa o formulário interno publicado ou, na falta dele, o link externo) → *Ver convocação* → *Detalhes*.
 - **Total no resultado**: calculado sozinho (arranco + arremesso) quando fica vazio.
 - **Vagas**: o padrão é contar inscrições (quem se inscreve em Sub-17 e Sub-20 ocupa duas). Em *Competições › Contar vagas por* a competição pode optar por contar **atletas**, aí a pessoa ocupa uma vaga só.

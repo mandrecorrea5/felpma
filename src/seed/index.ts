@@ -184,6 +184,8 @@ const capital = await comp({
   nome: 'Campeonato Maranhense — Etapa Capital',
   tipo: 'estadual',
   categorias: 'Sub-15, Sub-17, Sub-20 e Sênior',
+  chamada:
+    'Categorias Sub-15, Sub-17, Sub-20 e Sênior, masculino e feminino. Confira o regulamento, a lista de inscritos e o cronograma de pesagem.',
   dataInicio: dias(24),
   dataFim: dias(25),
   inscricoesAte: dias(12),
@@ -565,8 +567,7 @@ await payload.updateGlobal({
 await payload.updateGlobal({
   slug: 'home',
   data: {
-    textoDestaque:
-      'Categorias Sub-15, Sub-17, Sub-20 e Sênior, masculino e feminino. Confira o regulamento, a lista de inscritos e o cronograma de pesagem.',
+    // O texto do carrossel mora na competição (campo "chamada"), um por slide.
     chamadaFiliacao: {
       titulo: 'Faça parte do levantamento de pesos maranhense',
       texto: 'Escolha seu perfil, veja os documentos necessários e comece sua filiação.',

@@ -373,6 +373,10 @@ export interface Competicao {
    * Ex.: "Sub-15 a Sênior", "Sub-17", "Arbitragem".
    */
   categorias?: string | null;
+  /**
+   * Uma frase que aparece sob o nome do evento no carrossel da home. Cada slide mostra a sua. Em branco, o slide usa as categorias.
+   */
+  chamada?: string | null;
   dataInicio: string;
   dataFim?: string | null;
   inscricoesDe?: string | null;
@@ -1669,6 +1673,7 @@ export interface CompeticoesSelect<T extends boolean = true> {
   tipo?: T;
   area?: T;
   categorias?: T;
+  chamada?: T;
   dataInicio?: T;
   dataFim?: T;
   inscricoesDe?: T;
@@ -2391,7 +2396,9 @@ export interface PaginaInicial {
    * Opcional. Sem escolha aqui, a home mostra a competição marcada como destaque ou a próxima competição estadual.
    */
   destaque?: (number | null) | Competicao;
-  textoDestaque?: string | null;
+  /**
+   * Substitui a imagem da competição escolhida acima, só no slide dela. Sem escolha manual, vale para o primeiro slide. O texto de cada slide fica em Competições › Texto de destaque.
+   */
   fotoDestaque?: (number | null) | Media;
   chamadaFiliacao?: {
     titulo?: string | null;
@@ -2555,7 +2562,6 @@ export interface ConfiguracoesSite {
  */
 export interface HomeSelect<T extends boolean = true> {
   destaque?: T;
-  textoDestaque?: T;
   fotoDestaque?: T;
   chamadaFiliacao?:
     | T
