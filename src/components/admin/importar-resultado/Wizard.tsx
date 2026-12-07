@@ -169,7 +169,11 @@ export function ImportarResultadoWizard({ competicoes, resultadoIdInicial, resul
           incluir: true,
         })),
       )
-      if (destino === 'novo' && !titulo && resposta.grade.titulo) setTitulo(resposta.grade.titulo)
+      if (destino === 'novo') {
+        // A capa da planilha do owlcms traz o nome da competição e a cidade.
+        if (!titulo && resposta.grade.titulo) setTitulo(resposta.grade.titulo)
+        if (!cidade && resposta.grade.cidade) setCidade(resposta.grade.cidade)
+      }
       setSoComAviso(false)
       setEtapa('conferencia')
     } catch (falha) {
@@ -527,7 +531,7 @@ export function ImportarResultadoWizard({ competicoes, resultadoIdInicial, resul
                 value={texto}
                 onChange={(evento) => setTexto(evento.target.value)}
                 rows={10}
-                placeholder={'Atleta\tClube\tSexo\tIdade\tPeso\tArranco\tArremesso\tTotal\nSamir Trinta\tCTLPO-MA\tM\tSub-13\t32 kg\t10\t10\t20'}
+                placeholder={'Atleta\tClube\tSexo\tCategoria\tArranco\tArremesso\tTotal\nSamir Trinta\tCTLPO-MA\tM\tSub-13 32 kg\t10\t10\t20'}
                 style={{ ...estilos.campo, fontFamily: 'monospace', fontSize: 12, height: 'auto', padding: 10 }}
               />
             </div>

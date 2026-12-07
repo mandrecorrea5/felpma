@@ -90,17 +90,20 @@ const melhorTentativa = (
       valor: paraNumero(linha.valores[coluna.indice]),
     }))
     .filter((tentativa) => tentativa.valor != null && !tentativa.perdida)
+    // Marca negativa é tentativa perdida no owlcms ("-25").
     .map((tentativa) => tentativa.valor as number)
+    .filter((valor) => valor > 0)
 
   return numeros.length > 0 ? Math.max(...numeros) : null
 }
 
 const lerMovimento = (linha: LinhaGrade, colunas: ColunaGrade[], grupo: 'arranco' | 'arremesso'): number => {
+  // A coluna "Máx" já traz o melhor levantamento válido; 0 ali significa que
+  // nenhuma tentativa passou.
   const maxima = paraNumero(textoDoCampo(linha, colunas, grupo))
-  if (maxima != null) return maxima
+  if (maxima != null && maxima > 0) return maxima
 
-  const tentativa = melhorTentativa(linha, colunas, grupo)
-  return tentativa ?? 0
+  return melhorTentativa(linha, colunas, grupo) ?? 0
 }
 
 const inteiro = (valor: null | number): number | undefined => {
@@ -167,10 +170,13 @@ export const converterGrade = (grade: Grade, opcoes: OpcoesAnalise = {}): Result
 
     const categoriaDaColuna = textoDoCampo(linha, grade.colunas, 'categoria')
     const lidaDaColuna = lerCodigoCategoria(categoriaDaColuna)
+    // A categoria escrita na própria linha manda; a seção é só o contexto do
+    // bloco. Ao contrário, uma seção que o leitor não reconheceu contamina as
+    // linhas seguintes.
     const sexo =
       lerSexo(textoDoCampo(linha, grade.colunas, 'sexo')) ??
-      linha.secao?.sexo ??
       lidaDaColuna.sexo ??
+      linha.secao?.sexo ??
       lerSexo(opcoes.sexoPadrao)
 
     const categoriaIdadeExplicita = textoDoCampo(linha, grade.colunas, 'categoriaIdade')
@@ -180,8 +186,8 @@ export const converterGrade = (grade: Grade, opcoes: OpcoesAnalise = {}): Result
 
     let categoriaIdade =
       lidaIdade.categoriaIdade ??
-      linha.secao?.categoriaIdade ??
       lidaDaColuna.categoriaIdade ??
+      linha.secao?.categoriaIdade ??
       (idade != null ? categoriaIdadePorAnos(idade) : undefined) ??
       opcoes.categoriaIdadePadrao ??
       ''
@@ -190,8 +196,8 @@ export const converterGrade = (grade: Grade, opcoes: OpcoesAnalise = {}): Result
 
     const categoriaPeso =
       rotuloPeso(textoDoCampo(linha, grade.colunas, 'peso')) ||
-      linha.secao?.categoriaPeso ||
       lidaDaColuna.categoriaPeso ||
+      linha.secao?.categoriaPeso ||
       ''
 
     const pesoCorporal = paraNumero(textoDoCampo(linha, grade.colunas, 'pesoCorporal')) ?? undefined
@@ -199,7 +205,7 @@ export const converterGrade = (grade: Grade, opcoes: OpcoesAnalise = {}): Result
     const arremesso = lerMovimento(linha, grade.colunas, 'arremesso')
     const totalDaColuna = paraNumero(textoDoCampo(linha, grade.colunas, 'total'))
     const soma = arranco > 0 && arremesso > 0 ? arranco + arremesso : 0
-    const total = totalDaColuna ?? soma
+    const total = totalDaColuna != null && totalDaColuna > 0 ? totalDaColuna : soma
 
     const colocacao = inteiro(paraNumero(textoDoCampo(linha, grade.colunas, 'colocacao')))
     if (colocacao) totalComColocacao += 1
@@ -217,6 +223,10 @@ export const converterGrade = (grade: Grade, opcoes: OpcoesAnalise = {}): Result
 
     if (totalDaColuna == null && soma > 0) {
       avisosDaLinha.push('Total calculado por arranco + arremesso')
+    }
+
+    if (total <= 0) {
+      avisosDaLinha.push('Sem total — nenhuma tentativa válida em arranco ou arremesso')
     }
 
     if (pesoCorporal && categoriaPeso) {

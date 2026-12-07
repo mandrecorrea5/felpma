@@ -64,6 +64,10 @@ const EXATOS: Record<string, CampoColuna> = {
   birthdate: 'nascimento',
   birthyear: 'nascimento',
   anonascimento: 'nascimento',
+  born: 'nascimento',
+  birth: 'nascimento',
+  dob: 'nascimento',
+  nascido: 'nascimento',
   arranco: 'arranco',
   snatch: 'arranco',
   arremesso: 'arremesso',
@@ -108,7 +112,8 @@ export const reconhecerCampo = (titulo: string): CampoColuna => {
 
   // Cabeçalhos com complemento: "Peso corporal (kg)", "Nome do atleta".
   if (k.includes('sobrenome') || k.includes('lastname')) return 'sobrenome'
-  if (k.includes('nascimento') || k.includes('nasc')) return 'nascimento'
+  // "Birth Date or Birth Year" (cabeçalho do owlcms).
+  if (k.includes('nascimento') || k.includes('nasc') || k.includes('birth')) return 'nascimento'
   if (k.includes('pesocorporal') || k.includes('bodyweight')) return 'pesoCorporal'
   if (k.includes('categoriaidade') || (k.includes('categoria') && k.includes('idade'))) {
     return 'categoriaIdade'
@@ -158,7 +163,6 @@ export const montarColunas = (
   rotulos: RotuloColuna[],
   grupos: string[] = [],
 ): { colunas: ColunaGrade[]; avisos: string[] } => {
-  const avisos: string[] = []
   const declarados = grupos
     .map((grupo) => lerGrupo(grupo))
     .filter((grupo): grupo is GrupoColuna => grupo !== null)
@@ -216,6 +220,69 @@ export const montarColunas = (
     colunas.push(coluna)
   }
 
+  return { colunas, avisos: avisosDeColunas(colunas) }
+}
+
+/**
+ * Monta as colunas quando o cabeçalho tem dois níveis e o grupo já vem
+ * declarado coluna a coluna (célula mesclada da linha de cima).
+ *
+ * É o formato do owlcms: "Snatch" mesclado sobre 1/2/3/Máx/Classificação,
+ * "Clean&Jerk" sobre as seguintes e "Total" sobre Total/Classificação. Aqui o
+ * grupo de cada coluna é explícito, então não há adivinhação de bloco.
+ */
+export const montarColunasPorGrupo = (
+  rotulos: RotuloColuna[],
+  grupos: (GrupoColuna | null)[],
+): { colunas: ColunaGrade[]; avisos: string[] } => {
+  const colunas: ColunaGrade[] = []
+  let corrente: GrupoColuna | null = null
+
+  for (let indice = 0; indice < rotulos.length; indice += 1) {
+    const titulo = rotulos[indice].titulo
+    const campo = reconhecerCampo(titulo)
+    const tentativa = TENTATIVAS[chave(titulo)]
+    const declarado = grupos[indice] ?? null
+    if (declarado) corrente = declarado
+
+    // Sem grupo declarado, o rótulo "Total" abre o bloco do total. É o caso do
+    // bloco "Category" do owlcms, que mescla Total/Score/Rank sem dizer "Total".
+    if (campo === 'total' && corrente !== 'total') corrente = 'total'
+
+    const coluna: ColunaGrade = { indice, titulo, campo }
+    if (corrente) coluna.grupo = corrente
+
+    if (tentativa) {
+      coluna.tentativa = tentativa
+      coluna.campo =
+        tentativa === 4
+          ? corrente === 'arranco'
+            ? 'arranco'
+            : corrente === 'arremesso'
+              ? 'arremesso'
+              : 'ignorar'
+          : 'tentativa'
+    } else if (campo === 'colocacao') {
+      // Classificação do movimento não é publicada; só a do total vale.
+      coluna.campo = corrente === 'total' ? 'colocacao' : 'ignorar'
+    } else if (campo === 'total') {
+      coluna.campo = 'total'
+    }
+
+    colunas.push(coluna)
+  }
+
+  return { colunas, avisos: avisosDeColunas(colunas) }
+}
+
+/** O texto é rótulo de tentativa ("1", "Máx", "Melhor")? */
+export const ehTentativa = (texto: string): boolean => TENTATIVAS[chave(texto)] != null
+
+/** Campos que, sozinhos numa linha, identificam o cabeçalho de uma seção. */
+export const CAMPOS_DE_CATEGORIA = new Set<CampoColuna>(['categoria', 'categoriaIdade', 'peso'])
+
+const avisosDeColunas = (colunas: ColunaGrade[]): string[] => {
+  const avisos: string[] = []
   const achados = new Set(colunas.map((coluna) => coluna.campo))
   const temNome = achados.has('nome') || achados.has('sobrenome')
 
@@ -224,7 +291,7 @@ export const montarColunas = (
     avisos.push('Não encontrei a coluna do clube/CT — as linhas vão ficar sem clube.')
   }
 
-  return { colunas, avisos }
+  return avisos
 }
 
 /**
@@ -241,16 +308,24 @@ export const ehLinhaDeCabecalho = (textos: string[]): boolean => {
   return temNome && distintos.size >= 4
 }
 
-/** A linha parece um código de categoria de seção ("U13 M 32")? */
+/** A linha parece um código de categoria de seção ("U13 M 32", "W40 77")? */
 export const pareceSecao = (textos: string[]): boolean => {
   const uteis = textos.map((texto) => texto.trim()).filter(Boolean)
   if (uteis.length === 0 || uteis.length > 3) return false
 
   const codigo = uteis.join(' ')
-  if (/^\d{1,3}([.,]\d+)?\s*(kg)?$/i.test(codigo)) return false
-  if (/^\d{1,4}$/.test(codigo)) return false
 
-  return /(u|sub)\s*\d{2}|yth|(^|\s)jr(\s|$)|(^|\s)sr(\s|$)|(^|\s)m\s*\d{2}(\s|$)|master|infantil|(^|\s)inf(\s|$)/i.test(
-    codigo,
+  // Número solto é marca ou colocação, não categoria.
+  if (/^\d{1,4}([.,]\d+)?$/.test(codigo)) return false
+  // Placar de time e afins ("220 pontos") também não.
+  if (/\b(pontos?|points?|rank|classifica)/i.test(codigo)) return false
+
+  return (
+    // idade: U13, Sub-13, SR, Master, Infantil, Juvenil, Youth
+    /(u|sub)\s*\d{2}|\bsr\b|\bmaster\b|infantil|\binf\b|\bjuvenil\b|\bjunior\b|\bjr\b|\byth\b|youth/i.test(
+      codigo,
+    ) ||
+    // faixa de master escrita junto da letra do sexo: "M30 95", "W40 77"
+    /(^|\s)[mw]\s*\d{2}(\s|$)/i.test(codigo)
   )
 }

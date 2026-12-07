@@ -91,6 +91,8 @@ export type Grade = {
   origem: string
   /** Título encontrado no topo do arquivo ("6ª Copa Kairós – Resultado Masculino"). */
   titulo?: string
+  /** Cidade encontrada na capa da planilha ("São Luís"). */
+  cidade?: string
   paginas?: number
   colunas: ColunaGrade[]
   linhas: LinhaGrade[]

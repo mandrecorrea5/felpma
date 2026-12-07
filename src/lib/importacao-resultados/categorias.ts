@@ -53,17 +53,26 @@ export type CodigoCategoria = {
 export const lerCodigoCategoria = (valor: null | string | undefined): CodigoCategoria => {
   if (!valor) return { reconhecido: false }
 
+  // "M30 95" / "W40 77": a letra grudada na faixa diz o sexo, e a faixa em si é
+  // master. Sem guardar a letra, o atleta master fica sem sexo.
+  let sexoDaFaixa: 'F' | 'M' | undefined
+
   const codigo = normalizar(valor)
     .replace(/[·•|]/g, ' ')
     .replace(/[–—]/g, ' ')
     // "Sub-13", "Sub 13" e "sub13" viram a mesma coisa.
     .replace(/\b(sub|u)\s*[-.]?\s*(\d{2})\b/g, '$1$2')
-    // Faixa de master ("M35") é idade, não sexo nem peso. Só vale sem espaço:
-    // "U13 M 32" é sexo masculino + 32 kg, não master.
-    .replace(/\bm(\d{2})\+?\b/g, 'master')
     // "Master 30+" — a faixa em si não existe no site. Só corta quando vem com
     // o "+": sem ele, o número é a categoria de peso ("M35 70" → master, 70 kg).
+    // Precisa vir antes da troca de "M35"/"W40": depois dela, "W40 86+" já é
+    // "master 86+" e a categoria de peso seria cortada junto.
     .replace(/\bmaster\s*[-.]?\s*(\d{2})\s*\+/g, 'master')
+    // Faixa de master ("M35") é idade, não sexo nem peso. Só vale sem espaço:
+    // "U13 M 32" é sexo masculino + 32 kg, não master.
+    .replace(/\b([mw])(\d{2})\+?\b/g, (_todo, letra: string) => {
+      if (!sexoDaFaixa) sexoDaFaixa = letra.toLowerCase() === 'w' ? 'F' : 'M'
+      return 'master'
+    })
     // "32 kg" e "32kg" viram "32".
     .replace(/\b(\d{1,3}(?:[.,]\d+)?)\s*kg\b/g, '$1')
     .replace(/\schave\b/g, ' ')
@@ -72,6 +81,10 @@ export const lerCodigoCategoria = (valor: null | string | undefined): CodigoCate
   if (!codigo) return { reconhecido: false }
 
   const resultado: CodigoCategoria = { reconhecido: false }
+  if (sexoDaFaixa) {
+    resultado.sexo = sexoDaFaixa
+    resultado.reconhecido = true
+  }
 
   for (const token of codigo.split(/[\s,/]+/).filter(Boolean)) {
     const idade = IDADE_POR_CODIGO.find((item) => item.padrao.test(token))

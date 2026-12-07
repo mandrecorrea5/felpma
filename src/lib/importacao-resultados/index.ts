@@ -99,7 +99,9 @@ export const analisarArquivo = async (
   return {
     grade,
     linhas,
-    avisos,
+    // O que o leitor achou do arquivo (aba ignorada, coluna do clube ausente)
+    // precisa aparecer junto com os avisos das linhas.
+    avisos: [...new Set([...grade.avisos, ...avisos])],
     resumo,
   }
 }
