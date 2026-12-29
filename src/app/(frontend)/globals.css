@@ -2440,6 +2440,50 @@ p {
   color: var(--texto);
 }
 
+/* Tabelas no texto rico (feature experimental_table do Payload). O conversor
+   aplica borda/padding inline; o !important garante o visual do site. */
+.prose .lexical-table-container {
+  overflow-x: auto;
+  margin: 1.1em 0;
+  -webkit-overflow-scrolling: touch;
+}
+.prose .lexical-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.prose .lexical-table th,
+.prose .lexical-table td {
+  border: 1px solid var(--borda) !important;
+  padding: 8px 12px !important;
+  text-align: center;
+  white-space: nowrap;
+}
+.prose .lexical-table th:first-child,
+.prose .lexical-table td:first-child {
+  text-align: left;
+  white-space: normal;
+}
+.prose .lexical-table th {
+  background: var(--azul-claro);
+  color: var(--texto);
+  font-weight: 800;
+}
+.prose .lexical-table tr:nth-child(even) td {
+  background: #fafafc;
+}
+@media (max-width: 640px) {
+  .prose .lexical-table {
+    font-size: 14px;
+  }
+  .prose .lexical-table th,
+  .prose .lexical-table td {
+    padding: 6px 9px !important;
+  }
+}
+
 /* ---------- Artigo ---------- */
 .artigo {
   padding-top: 32px;

@@ -1,5 +1,5 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { EXPERIMENTAL_TableFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { pt } from '@payloadcms/translations/languages/pt'
 import path from 'path'
 import { buildConfig } from 'payload'
@@ -83,7 +83,12 @@ export default buildConfig({
   // terminal; em produção o cadastro fica bloqueado até configurar
   // (ver src/lib/email.ts).
   email: emailAdapter,
-  editor: lexicalEditor(),
+  // Tabelas no texto rico (notícias, páginas, editais): o editor ganha a
+  // ferramenta de inserir/editar tabela e o conteúdo passa a aceitar os nós
+  // table/tablerow/tablecell do Lexical.
+  editor: lexicalEditor({
+    features: ({ defaultFeatures }) => [...defaultFeatures, EXPERIMENTAL_TableFeature()],
+  }),
   // O site não usa a API GraphQL. Deixá-la de pé abria uma porta lateral para as
   // operações de autenticação do Payload (`loginAtleta`, `forgotPasswordAtleta`…)
   // que o `src/proxy.ts` fecha no REST — e era por ali que o rate limit e as
