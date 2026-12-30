@@ -55,4 +55,5 @@ node_modules/
 /documentos
 /arquivos-inscricao
 /arquivos-filiacao
+*.xlsx
 /next-env.d.ts
