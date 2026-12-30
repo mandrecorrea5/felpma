@@ -21,6 +21,11 @@ export default async function MeusDadosPage() {
         crumbs={[{ href: '/area', label: 'Área do atleta' }, { label: 'Meus dados' }]}
       />
       <div className="container section" style={{ maxWidth: 640 }}>
+        <div className="alerta alerta--ok" role="note" style={{ marginBottom: 24 }}>
+          <strong>Inscreve menores sob sua responsabilidade?</strong> Cadastre-os em{' '}
+          <Link href="/area/dependentes">Dependentes</Link> e escolha a pessoa na hora de
+          preencher o formulário. A inscrição de terceiros é exclusiva para menores de 18 anos.
+        </div>
         <div className="card card--pad" style={{ marginBottom: 24 }}>
           <ul className="info-list">
             <li>
@@ -121,6 +126,40 @@ export default async function MeusDadosPage() {
                 className="input"
                 defaultValue={atleta.uf ?? 'MA'}
                 maxLength={2}
+              />
+            </div>
+          </div>
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="cep">CEP</label>
+              <input
+                id="cep"
+                name="cep"
+                className="input"
+                data-ndovu-mask
+                inputMode="numeric"
+                defaultValue={atleta.cep ?? ''}
+                autoComplete="postal-code"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="endereco">Endereço</label>
+              <input
+                id="endereco"
+                name="endereco"
+                className="input"
+                defaultValue={atleta.endereco ?? ''}
+                autoComplete="street-address"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="bairro">Bairro</label>
+              <input
+                id="bairro"
+                name="bairro"
+                className="input"
+                defaultValue={atleta.bairro ?? ''}
+                autoComplete="address-level3"
               />
             </div>
           </div>

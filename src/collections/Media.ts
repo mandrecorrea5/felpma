@@ -1,11 +1,14 @@
 import type { CollectionConfig } from 'payload'
-import { anyone, authenticated } from '../access'
+import { anyone, authenticated, doPainel } from '../access'
 
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'Imagem', plural: 'Imagens' },
   admin: { group: 'Arquivos', defaultColumns: ['filename', 'alt', 'updatedAt'] },
-  access: { read: anyone, create: authenticated, update: authenticated, delete: authenticated },
+  // Upload de imagem é ferramenta de trabalho de todos os operadores do painel
+  // (inclusive a secretaria, para logo de clube); excluir continua com quem
+  // edita conteúdo.
+  access: { read: anyone, create: doPainel, update: doPainel, delete: authenticated },
   fields: [
     {
       name: 'alt',

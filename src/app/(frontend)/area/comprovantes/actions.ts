@@ -12,6 +12,7 @@ import {
   quantosComprovantesNoEvento,
 } from '@/lib/inscricoes/comprovante'
 import { prepararArquivo } from '@/lib/inscricoes/arquivo-servidor'
+import { dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
 import { enviarComprovanteParaFederacao } from '@/lib/inscricoes/notificacao-federacao'
 import { getPayloadClient } from '@/lib/payload'
 import { limitar } from '@/lib/rate-limit'
@@ -144,6 +145,9 @@ export async function enviarComprovante(
     anexo: { buffer: preparado.buffer, mimetype: preparado.mimetype, nome: arquivo.name },
     atleta,
     evento,
+    ...(dependenteIdDaInscricao(inscricao) != null
+      ? { inscrito: { dependente: true, nome: nomeDoInscrito(inscricao) } }
+      : {}),
     inscricao,
     payload,
   }).catch((erro) => {

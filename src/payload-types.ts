@@ -83,6 +83,13 @@ export interface Config {
     media: Media;
     users: User;
     atletas: Atleta;
+    dependentes: Dependente;
+    pessoas: Pessoa;
+    clubes: Clube;
+    filiacoes: Filiacao;
+    'parcelas-filiacao': ParcelaFiliacao;
+    'arquivos-filiacao': ArquivoFiliacao;
+    'valores-filiacao': ValorFiliacao;
     'formularios-inscricao': FormularioInscricao;
     inscricoes: Inscricao;
     'arquivos-inscricao': ArquivoInscricao;
@@ -95,6 +102,21 @@ export interface Config {
     competicoes: {
       formularios: 'formularios-inscricao';
       editais: 'editais';
+    };
+    atletas: {
+      dependentes: 'dependentes';
+    };
+    pessoas: {
+      conta: 'atletas';
+      dependente: 'dependentes';
+      filiacoes: 'filiacoes';
+    };
+    clubes: {
+      centros: 'centros';
+      filiacoes: 'filiacoes';
+    };
+    filiacoes: {
+      parcelas: 'parcelas-filiacao';
     };
     inscricoes: {
       arquivosEnviados: 'arquivos-inscricao';
@@ -117,6 +139,13 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     atletas: AtletasSelect<false> | AtletasSelect<true>;
+    dependentes: DependentesSelect<false> | DependentesSelect<true>;
+    pessoas: PessoasSelect<false> | PessoasSelect<true>;
+    clubes: ClubesSelect<false> | ClubesSelect<true>;
+    filiacoes: FiliacoesSelect<false> | FiliacoesSelect<true>;
+    'parcelas-filiacao': ParcelasFiliacaoSelect<false> | ParcelasFiliacaoSelect<true>;
+    'arquivos-filiacao': ArquivosFiliacaoSelect<false> | ArquivosFiliacaoSelect<true>;
+    'valores-filiacao': ValoresFiliacaoSelect<false> | ValoresFiliacaoSelect<true>;
     'formularios-inscricao': FormulariosInscricaoSelect<false> | FormulariosInscricaoSelect<true>;
     inscricoes: InscricoesSelect<false> | InscricoesSelect<true>;
     'arquivos-inscricao': ArquivosInscricaoSelect<false> | ArquivosInscricaoSelect<true>;
@@ -132,12 +161,14 @@ export interface Config {
   globals: {
     home: PaginaInicial;
     filiacao: PaginaFiliacao;
+    'config-filiacao': ConfigFiliacao;
     federacao: PaginaFederacao;
     configuracoes: ConfiguracoesSite;
   };
   globalsSelect: {
     home: HomeSelect<false> | HomeSelect<true>;
     filiacao: FiliacaoSelect<false> | FiliacaoSelect<true>;
+    'config-filiacao': ConfigFiliacaoSelect<false> | ConfigFiliacaoSelect<true>;
     federacao: FederacaoSelect<false> | FederacaoSelect<true>;
     configuracoes: ConfiguracoesSelect<false> | ConfiguracoesSelect<true>;
   };
@@ -1192,6 +1223,13 @@ export interface Centro {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Clube ao qual este CT pertence. A filiação do clube fica em Filiação › Filiações; este campo só faz o vínculo.
+   */
+  clube?: (number | null) | Clube;
+  /**
+   * Interruptor do diretório público. Não representa a filiação do clube — isso fica em Filiação › Filiações.
+   */
   ativo?: boolean | null;
   /**
    * Gerado automaticamente a partir do título. Só altere se souber o que está fazendo.
@@ -1201,54 +1239,98 @@ export interface Centro {
   createdAt: string;
 }
 /**
+ * Clubes filiados ou em processo de filiação. O cadastro e a filiação de clube são feitos pela secretaria, não pelo site.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "diretoria".
+ * via the `definition` "clubes".
  */
-export interface Diretoria {
+export interface Clube {
   id: number;
   nome: string;
-  cargo: string;
-  grupo: 'diretoria' | 'conselho-fiscal' | 'arbitragem' | 'tecnica' | 'atletas';
-  foto?: (number | null) | Media;
-  mandato?: string | null;
+  razaoSocial?: string | null;
+  cnpj: string;
+  cnpjFormatado?: string | null;
+  cep?: string | null;
+  endereco?: string | null;
+  bairro?: string | null;
+  cidade: string;
+  uf: string;
   email?: string | null;
-  /**
-   * Menor aparece primeiro.
-   */
-  ordem?: number | null;
+  telefone?: string | null;
+  whatsapp?: string | null;
+  responsavel: number | Pessoa;
+  cargoResponsavel?: string | null;
+  logo?: (number | null) | Media;
+  status?: ('ativo' | 'inativo') | null;
+  observacoes?: string | null;
+  centros?: {
+    docs?: (number | Centro)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  filiacoes?: {
+    docs?: (number | Filiacao)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   updatedAt: string;
   createdAt: string;
 }
 /**
+ * Registro de pessoas físicas (atletas, treinadores e árbitros). A conta do site e o dependente menor apontam para uma pessoa; a filiação também.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
+ * via the `definition` "pessoas".
  */
-export interface User {
+export interface Pessoa {
   id: number;
   nome: string;
   /**
-   * Editores publicam conteúdo; administradores também gerenciam usuários.
+   * CPF do titular. Fica cifrado no banco; a leitura por admin/secretaria é auditada. Ao salvar, o valor é cifrado novamente.
    */
-  role: 'admin' | 'editor';
+  cpf: string;
+  cpfHash?: string | null;
+  /**
+   * Versão mascarada usada nas listas. O CPF completo fica no campo CPF acima.
+   */
+  cpfMascara?: string | null;
+  dataNascimento: string;
+  sexo: 'F' | 'M';
+  email?: string | null;
+  telefone?: string | null;
+  cep?: string | null;
+  endereco?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  uf?: string | null;
+  status?: ('ativo' | 'inativo') | null;
+  /**
+   * Não aparece no site nem na área do filiado.
+   */
+  observacoes?: string | null;
+  /**
+   * Conta de acesso vinculada a esta pessoa. Pode ficar vazia (árbitro sem conta).
+   */
+  conta?: {
+    docs?: (number | Atleta)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * Cadastro de menor que aponta para esta pessoa. O responsável é a conta do dependente.
+   */
+  dependente?: {
+    docs?: (number | Dependente)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  filiacoes?: {
+    docs?: (number | Filiacao)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   updatedAt: string;
   createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
 }
 /**
  * Contas da área do filiado. Não têm acesso ao painel — só à área do atleta no site.
@@ -1266,6 +1348,10 @@ export interface Atleta {
    */
   cpfMascara?: string | null;
   /**
+   * Registro canônico de atleta/treinador/árbitro. É criado automaticamente ao salvar a conta e é usado pela filiação.
+   */
+  pessoa?: (number | null) | Pessoa;
+  /**
    * O atleta pode corrigir em Meus dados, no site. No painel, só um administrador altera.
    */
   dataNascimento: string;
@@ -1276,6 +1362,9 @@ export interface Atleta {
   telefone?: string | null;
   uf?: string | null;
   cidade?: string | null;
+  cep?: string | null;
+  endereco?: string | null;
+  bairro?: string | null;
   /**
    * Cadastros feitos pelo site ficam "Pendente" até o atleta clicar no link de ativação que recebe por e-mail. Mude para "Ativa" apenas para liberar manualmente quando o e-mail não chegar.
    */
@@ -1288,6 +1377,14 @@ export interface Atleta {
   aceitePrivacidade?: {
     versao?: string | null;
     aceitoEm?: string | null;
+  };
+  /**
+   * Menores cadastrados por esta conta para a inscrição de terceiros. O dependente não tem login: as inscrições dele aparecem na área do atleta desta conta.
+   */
+  dependentes?: {
+    docs?: (number | Dependente)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
   };
   updatedAt: string;
   createdAt: string;
@@ -1312,7 +1409,315 @@ export interface Atleta {
   collection: 'atletas';
 }
 /**
- * Dados pessoais: leia só o necessário e registre o motivo do acesso. Use o bloco "Exportar inscrições" no topo para baixar o CSV de um evento. Para homologar sem comprovante (equipe da federação, cortesia ou pagamento conferido fora), marque "Homologar sem comprovante de pagamento" na barra lateral.
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  nome: string;
+  /**
+   * Administradores gerenciam usuários e o site; editores cuidam do conteúdo; a secretaria cuida da filiação (pessoas, clubes, filiações, valores e configurações).
+   */
+  role: 'admin' | 'editor' | 'secretaria';
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
+}
+/**
+ * Menores cadastrados por um responsável para a inscrição de terceiros. Não têm login: quem entra na área do atleta é o responsável. A modalidade é exclusiva para menores de 18 anos.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "dependentes".
+ */
+export interface Dependente {
+  id: number;
+  nome: string;
+  cpf?: string | null;
+  cpfHash?: string | null;
+  /**
+   * Obrigatório para a filiação. Guardado cifrado.
+   */
+  cpfMascara?: string | null;
+  dataNascimento: string;
+  sexo: 'F' | 'M';
+  parentesco:
+    | 'filho'
+    | 'filha'
+    | 'enteado'
+    | 'enteada'
+    | 'neto'
+    | 'neta'
+    | 'sobrinho'
+    | 'sobrinha'
+    | 'tutelado'
+    | 'tutelada'
+    | 'outro';
+  /**
+   * Conta da área do atleta que cadastrou o menor. É ela que vê, paga e acompanha as inscrições do dependente.
+   */
+  responsavel: number | Atleta;
+  /**
+   * Registro canônico do menor para a filiação. É criado automaticamente quando há CPF; o CPF é obrigatório para filiar.
+   */
+  pessoa?: (number | null) | Pessoa;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Registro anual de atleta (regular ou social), treinador, árbitro ou clube. A filiação só fica Ativa quando todas as parcelas estiverem pagas; o número é gerado na aprovação.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "filiacoes".
+ */
+export interface Filiacao {
+  id: number;
+  tipo: 'atleta' | 'atleta-social' | 'tecnico' | 'arbitro' | 'clube';
+  temporada: number;
+  categoria?: ('sub13' | 'sub15' | 'sub17' | 'sub20' | 'adulto' | 'master') | null;
+  /**
+   * Só pode ir para Ativa quando todas as parcelas estiverem pagas (ou a filiação for isenta).
+   */
+  status: 'solicitada' | 'em-analise' | 'ativa' | 'suspensa' | 'cancelada' | 'rejeitada';
+  /**
+   * Atleta (regular ou social), treinador ou árbitro. Para menor, a pessoa vem do dependente.
+   */
+  pessoa?: (number | null) | Pessoa;
+  /**
+   * Dono da filiação quando o tipo é clube.
+   */
+  clube?: (number | null) | Clube;
+  /**
+   * Clube pelo qual o atleta ou treinador está filiado. Opcional.
+   */
+  clubeVinculado?: (number | null) | Clube;
+  /**
+   * Preenchido quando a filiação é de um dependente menor.
+   */
+  responsavel?: (number | null) | Atleta;
+  /**
+   * Valor total. Na criação vem da tabela; depois acompanha a soma das parcelas (edite os valores em Filiação › Parcelas de filiação).
+   */
+  valor: number;
+  /**
+   * Calculado pelas parcelas. Para confirmar pagamentos, use Filiação › Parcelas de filiação.
+   */
+  pagamento: 'pendente' | 'pago' | 'isento';
+  /**
+   * 1 a 3. Só Atleta (regular) e Treinador podem parcelar. Depois de geradas, o número é controlado em Filiação › Parcelas de filiação.
+   */
+  quantidadeParcelas: number;
+  validaDe: string;
+  validaAte: string;
+  /**
+   * Gerado na aprovação. Não muda depois de emitido.
+   */
+  numeroRegistro?: string | null;
+  rotulo?: string | null;
+  /**
+   * Campo legado (1x). O Pix agora é gerado por parcela em Filiação › Parcelas de filiação.
+   */
+  pixCopiaECola?: string | null;
+  /**
+   * Último comprovante recebido (compatibilidade). O controle por parcela fica em Filiação › Parcelas de filiação.
+   */
+  comprovante?: (number | null) | ArquivoFiliacao;
+  comprovanteEnviadoEm?: string | null;
+  /**
+   * Cada parcela é controlada em Filiação › Parcelas de filiação. A filiação só pode ficar Ativa quando todas estiverem pagas.
+   */
+  parcelas?: {
+    docs?: (number | ParcelaFiliacao)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * Aparece para o filiado na área.
+   */
+  motivoRejeicao?: string | null;
+  /**
+   * Não aparece na área do filiado.
+   */
+  observacoes?: string | null;
+  solicitadaEm?: string | null;
+  aprovadaEm?: string | null;
+  aprovadaPor?: (number | null) | User;
+  pagamentoEm?: string | null;
+  pagamentoPor?: (number | null) | User;
+  /**
+   * Prova de consentimento (texto, versão, hash, data e IP pseudonimizado).
+   */
+  consentimentos?:
+    | {
+        finalidade?: string | null;
+        identificador?: string | null;
+        aceito?: boolean | null;
+        versao?: string | null;
+        textoHash?: string | null;
+        texto?: string | null;
+        aceitoEm?: string | null;
+        ipHash?: string | null;
+        obrigatorio?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  historico?:
+    | {
+        campo?: string | null;
+        de?: string | null;
+        para?: string | null;
+        em?: string | null;
+        por?: string | null;
+        motivo?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  chave?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Documentos privados da filiação. Ficam fora do site público; o download pela área é auditável.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "arquivos-filiacao".
+ */
+export interface ArquivoFiliacao {
+  id: number;
+  /**
+   * Nome original enviado pelo filiado, para ele reconhecer o documento.
+   */
+  titulo: string;
+  tipoDocumento:
+    | 'comprovante-pagamento'
+    | 'identidade'
+    | 'cpf'
+    | 'foto'
+    | 'atestado-medico'
+    | 'autorizacao-responsavel'
+    | 'cref'
+    | 'certificado-arbitragem'
+    | 'estatuto'
+    | 'ata-eleicao'
+    | 'comprovante-endereco';
+  validoAte?: string | null;
+  /**
+   * Número da parcela (1 a 3) quando o arquivo é o comprovante de uma parcela.
+   */
+  parcela?: number | null;
+  filiacao?: (number | null) | Filiacao;
+  pessoa?: (number | null) | Pessoa;
+  /**
+   * Preenchido quando o documento é do clube.
+   */
+  clube?: (number | null) | Clube;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * Cada linha é uma parcela. A secretaria controla vencimento, valor, status, comprovante e observações. A filiação só pode ficar Ativa quando todas as parcelas estiverem pagas. Vencidas são as pendentes com vencimento passado.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "parcelas-filiacao".
+ */
+export interface ParcelaFiliacao {
+  id: number;
+  /**
+   * Filiação dona desta parcela.
+   */
+  filiacao: number | Filiacao;
+  numero: number;
+  valor: number;
+  vencimento: string;
+  status: 'pendente' | 'pago';
+  pagoEm?: string | null;
+  pagoPor?: (number | null) | User;
+  /**
+   * Comprovante enviado pela área ou anexado pela secretaria.
+   */
+  comprovante?: (number | null) | ArquivoFiliacao;
+  comprovanteEnviadoEm?: string | null;
+  /**
+   * Pix gerado para esta parcela a partir da chave configurada em Filiação › Configurações. O QR aparece abaixo.
+   */
+  pixCopiaECola?: string | null;
+  /**
+   * Não aparece na área do filiado. Use para anotar acordo, data de conferência etc.
+   */
+  observacoes?: string | null;
+  rotulo?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "diretoria".
+ */
+export interface Diretoria {
+  id: number;
+  nome: string;
+  cargo: string;
+  grupo: 'diretoria' | 'conselho-fiscal' | 'arbitragem' | 'tecnica' | 'atletas';
+  foto?: (number | null) | Media;
+  mandato?: string | null;
+  email?: string | null;
+  /**
+   * Menor aparece primeiro.
+   */
+  ordem?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Valores por temporada e categoria. O valor é copiado para a filiação no momento da solicitação.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "valores-filiacao".
+ */
+export interface ValorFiliacao {
+  id: number;
+  /**
+   * Ano civil da filiação.
+   */
+  temporada: number;
+  tipo: 'atleta' | 'atleta-social' | 'tecnico' | 'arbitro' | 'clube';
+  /**
+   * Só para atleta. Sub-23 e Sênior entram em Adulto.
+   */
+  categoria?: ('sub13' | 'sub15' | 'sub17' | 'sub20' | 'adulto' | 'master') | null;
+  valor: number;
+  ativo?: boolean | null;
+  rotulo?: string | null;
+  chave?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Dados pessoais: leia só o necessário e registre o motivo do acesso. Use o bloco "Exportar inscrições" no topo para baixar o CSV de um evento. Inscrições para terceiros aparecem com o menor no campo "Menor inscrito" e a conta que responde por ele em "Conta responsável". Para homologar sem comprovante (equipe da federação, cortesia ou pagamento conferido fora), marque "Homologar sem comprovante de pagamento" na barra lateral.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "inscricoes".
@@ -1322,8 +1727,19 @@ export interface Inscricao {
   protocolo: string;
   status: 'recebida' | 'em-analise' | 'aprovada' | 'lista-espera' | 'rejeitada' | 'cancelada';
   enviadaEm: string;
+  /**
+   * Conta da área do atleta que enviou a inscrição. É ela que vê, paga e acompanha o registro, inclusive quando a inscrição é para um dependente.
+   */
   atleta: number | Atleta;
+  /**
+   * Preenchido quando a inscrição é para um dependente menor de 18 anos. Em branco, o inscrito é o próprio titular da conta.
+   */
+  dependente?: (number | null) | Dependente;
   evento: number | Competicao;
+  /**
+   * Nome de quem compete, congelado no envio. Em inscrições para terceiros, é o nome do dependente; nas demais, o nome da conta.
+   */
+  inscritoNome?: string | null;
   /**
    * Preenchida automaticamente com a resposta "Categoria de peso" do formulário. Confira antes de confirmar a inscrição — é a categoria que organiza a competição.
    */
@@ -1395,7 +1811,7 @@ export interface Inscricao {
    */
   situacaoComprovante?: string | null;
   /**
-   * Libera a inscrição sem exigir o comprovante: equipe da federação, cortesia/convite ou pagamento conferido fora do sistema. Ao marcar, a situação vira "Aprovada" se ainda estiver "Recebida" ou "Em análise". A dispensa vale para todas as inscrições do atleta neste evento.
+   * Libera a inscrição sem exigir o comprovante: equipe da federação, cortesia/convite ou pagamento conferido fora do sistema. Ao marcar, a situação vira "Aprovada" se ainda estiver "Recebida" ou "Em análise". A dispensa vale para todas as inscrições da conta neste evento, inclusive as dos dependentes.
    */
   comprovanteDispensado?: boolean | null;
   motivoDispensa?: ('equipe-federacao' | 'isencao-taxa' | 'pago-fora' | 'outro') | null;
@@ -1541,6 +1957,34 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'atletas';
         value: number | Atleta;
+      } | null)
+    | ({
+        relationTo: 'dependentes';
+        value: number | Dependente;
+      } | null)
+    | ({
+        relationTo: 'pessoas';
+        value: number | Pessoa;
+      } | null)
+    | ({
+        relationTo: 'clubes';
+        value: number | Clube;
+      } | null)
+    | ({
+        relationTo: 'filiacoes';
+        value: number | Filiacao;
+      } | null)
+    | ({
+        relationTo: 'parcelas-filiacao';
+        value: number | ParcelaFiliacao;
+      } | null)
+    | ({
+        relationTo: 'arquivos-filiacao';
+        value: number | ArquivoFiliacao;
+      } | null)
+    | ({
+        relationTo: 'valores-filiacao';
+        value: number | ValorFiliacao;
       } | null)
     | ({
         relationTo: 'formularios-inscricao';
@@ -1856,6 +2300,7 @@ export interface CentrosSelect<T extends boolean = true> {
   capa?: T;
   galeria?: T;
   descricao?: T;
+  clube?: T;
   ativo?: T;
   slug?: T;
   updatedAt?: T;
@@ -1986,11 +2431,15 @@ export interface AtletasSelect<T extends boolean = true> {
   cpf?: T;
   cpfHash?: T;
   cpfMascara?: T;
+  pessoa?: T;
   dataNascimento?: T;
   sexo?: T;
   telefone?: T;
   uf?: T;
   cidade?: T;
+  cep?: T;
+  endereco?: T;
+  bairro?: T;
   status?: T;
   aprovadoEm?: T;
   aprovadoPor?: T;
@@ -2000,6 +2449,7 @@ export interface AtletasSelect<T extends boolean = true> {
         versao?: T;
         aceitoEm?: T;
       };
+  dependentes?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -2019,6 +2469,195 @@ export interface AtletasSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "dependentes_select".
+ */
+export interface DependentesSelect<T extends boolean = true> {
+  nome?: T;
+  cpf?: T;
+  cpfHash?: T;
+  cpfMascara?: T;
+  dataNascimento?: T;
+  sexo?: T;
+  parentesco?: T;
+  responsavel?: T;
+  pessoa?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pessoas_select".
+ */
+export interface PessoasSelect<T extends boolean = true> {
+  nome?: T;
+  cpf?: T;
+  cpfHash?: T;
+  cpfMascara?: T;
+  dataNascimento?: T;
+  sexo?: T;
+  email?: T;
+  telefone?: T;
+  cep?: T;
+  endereco?: T;
+  bairro?: T;
+  cidade?: T;
+  uf?: T;
+  status?: T;
+  observacoes?: T;
+  conta?: T;
+  dependente?: T;
+  filiacoes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "clubes_select".
+ */
+export interface ClubesSelect<T extends boolean = true> {
+  nome?: T;
+  razaoSocial?: T;
+  cnpj?: T;
+  cnpjFormatado?: T;
+  cep?: T;
+  endereco?: T;
+  bairro?: T;
+  cidade?: T;
+  uf?: T;
+  email?: T;
+  telefone?: T;
+  whatsapp?: T;
+  responsavel?: T;
+  cargoResponsavel?: T;
+  logo?: T;
+  status?: T;
+  observacoes?: T;
+  centros?: T;
+  filiacoes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "filiacoes_select".
+ */
+export interface FiliacoesSelect<T extends boolean = true> {
+  tipo?: T;
+  temporada?: T;
+  categoria?: T;
+  status?: T;
+  pessoa?: T;
+  clube?: T;
+  clubeVinculado?: T;
+  responsavel?: T;
+  valor?: T;
+  pagamento?: T;
+  quantidadeParcelas?: T;
+  validaDe?: T;
+  validaAte?: T;
+  numeroRegistro?: T;
+  rotulo?: T;
+  pixCopiaECola?: T;
+  comprovante?: T;
+  comprovanteEnviadoEm?: T;
+  parcelas?: T;
+  motivoRejeicao?: T;
+  observacoes?: T;
+  solicitadaEm?: T;
+  aprovadaEm?: T;
+  aprovadaPor?: T;
+  pagamentoEm?: T;
+  pagamentoPor?: T;
+  consentimentos?:
+    | T
+    | {
+        finalidade?: T;
+        identificador?: T;
+        aceito?: T;
+        versao?: T;
+        textoHash?: T;
+        texto?: T;
+        aceitoEm?: T;
+        ipHash?: T;
+        obrigatorio?: T;
+        id?: T;
+      };
+  historico?:
+    | T
+    | {
+        campo?: T;
+        de?: T;
+        para?: T;
+        em?: T;
+        por?: T;
+        motivo?: T;
+        id?: T;
+      };
+  chave?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "parcelas-filiacao_select".
+ */
+export interface ParcelasFiliacaoSelect<T extends boolean = true> {
+  filiacao?: T;
+  numero?: T;
+  valor?: T;
+  vencimento?: T;
+  status?: T;
+  pagoEm?: T;
+  pagoPor?: T;
+  comprovante?: T;
+  comprovanteEnviadoEm?: T;
+  pixCopiaECola?: T;
+  observacoes?: T;
+  rotulo?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "arquivos-filiacao_select".
+ */
+export interface ArquivosFiliacaoSelect<T extends boolean = true> {
+  titulo?: T;
+  tipoDocumento?: T;
+  validoAte?: T;
+  parcela?: T;
+  filiacao?: T;
+  pessoa?: T;
+  clube?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "valores-filiacao_select".
+ */
+export interface ValoresFiliacaoSelect<T extends boolean = true> {
+  temporada?: T;
+  tipo?: T;
+  categoria?: T;
+  valor?: T;
+  ativo?: T;
+  rotulo?: T;
+  chave?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2279,7 +2918,9 @@ export interface InscricoesSelect<T extends boolean = true> {
   status?: T;
   enviadaEm?: T;
   atleta?: T;
+  dependente?: T;
   evento?: T;
+  inscritoNome?: T;
   categoriaPeso?: T;
   formulario?: T;
   formularioVersao?: T;
@@ -2417,9 +3058,16 @@ export interface PaginaFiliacao {
   perfis?:
     | {
         nome: string;
+        /**
+         * Liga o perfil editorial ao fluxo da área. Se ficar vazio, o site tenta reconhecer pelo nome.
+         */
+        tipo?: ('atleta' | 'atleta-social' | 'tecnico' | 'arbitro' | 'clube') | null;
+        /**
+         * Campo antigo. O valor agora vem de Filiação › Valores de filiação.
+         */
         anuidade?: number | null;
         /**
-         * Formulário ou e-mail (mailto:).
+         * Campo antigo. O CTA agora leva para a área do filiado.
          */
         linkInscricao?: string | null;
         descricao?: string | null;
@@ -2448,6 +3096,48 @@ export interface PaginaFiliacao {
         id?: string | null;
       }[]
     | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "config-filiacao".
+ */
+export interface ConfigFiliacao {
+  id: number;
+  /**
+   * Ano civil usado nas novas solicitações.
+   */
+  temporadaAtual: number;
+  /**
+   * Enquanto desligado, a área não aceita novas solicitações.
+   */
+  filiacaoAberta?: boolean | null;
+  /**
+   * Mostra a tabela em /filiacao. A área sempre mostra o valor da própria filiação.
+   */
+  publicarValores?: boolean | null;
+  /**
+   * Chave da federação que recebe as anuidades.
+   */
+  pixChave?: string | null;
+  /**
+   * Nome exibido para quem vai pagar.
+   */
+  pixTitular?: string | null;
+  /**
+   * Nome do recebedor gravado no BR Code.
+   */
+  pixNomeRecebedor?: string | null;
+  pixCidade?: string | null;
+  /**
+   * Aparece na área, junto ao QR Pix.
+   */
+  textoPagamento?: string | null;
+  /**
+   * Aparece no formulário de envio do comprovante.
+   */
+  textoComprovante?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2583,6 +3273,7 @@ export interface FiliacaoSelect<T extends boolean = true> {
     | T
     | {
         nome?: T;
+        tipo?: T;
         anuidade?: T;
         linkInscricao?: T;
         descricao?: T;
@@ -2610,6 +3301,24 @@ export interface FiliacaoSelect<T extends boolean = true> {
         resposta?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "config-filiacao_select".
+ */
+export interface ConfigFiliacaoSelect<T extends boolean = true> {
+  temporadaAtual?: T;
+  filiacaoAberta?: T;
+  publicarValores?: T;
+  pixChave?: T;
+  pixTitular?: T;
+  pixNomeRecebedor?: T;
+  pixCidade?: T;
+  textoPagamento?: T;
+  textoComprovante?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { authenticated, doPainel, isAdmin, isAdminField, isAdminUser } from '../access'
+import { doPainel, isAdmin, isAdminField, isAdminUser } from '../access'
 
 /** Usuários do painel (quem edita o site). Não é a área do filiado. */
 export const Users: CollectionConfig = {
@@ -12,7 +12,20 @@ export const Users: CollectionConfig = {
   },
   auth: true,
   access: {
-    read: authenticated,
+    // Só o administrador vê a lista de usuários. Editor e secretaria enxergam
+    // apenas o próprio registro (para trocar nome/senha), não a equipe.
+    read: ({ req: { user }, id }) => {
+      if (isAdminUser(user)) return true
+      if (doPainel(user)) {
+        const proprioId = (user as { id?: number | string } | null)?.id
+        if (proprioId == null) return false
+        // Numa busca por id o Payload espera um booleano; numa lista, um filtro.
+        // Devolver só o filtro permitia abrir outro usuário sabendo o id.
+        if (id != null) return String(id) === String(proprioId)
+        return { id: { equals: proprioId } }
+      }
+      return false
+    },
     create: isAdmin,
     delete: isAdmin,
     // `doPainel` não é redundante: sem ele, o id de um atleta que coincida com o
@@ -35,9 +48,11 @@ export const Users: CollectionConfig = {
       options: [
         { label: 'Administrador', value: 'admin' },
         { label: 'Editor de conteúdo', value: 'editor' },
+        { label: 'Secretaria (filiação)', value: 'secretaria' },
       ],
       admin: {
-        description: 'Editores publicam conteúdo; administradores também gerenciam usuários.',
+        description:
+          'Administradores gerenciam usuários e o site; editores cuidam do conteúdo; a secretaria cuida da filiação (pessoas, clubes, filiações, valores e configurações).',
       },
     },
   ],

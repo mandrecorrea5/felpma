@@ -25,6 +25,9 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { BaixarEdital as BaixarEdital_632fd4f3febcc921631de04b552ccf54 } from '../../../components/admin/BaixarEdital'
 import { ResultadoRowLabel as ResultadoRowLabel_d741eb13e517cca6350fc18096b2bed7 } from '@/components/admin/ResultadoRowLabel'
 import { ImportarResultadoLink as ImportarResultadoLink_7fe940e7283e138fcb72dd70f4492d27 } from '../../../components/admin/ImportarResultadoLink'
+import { FiliacaoSituacao as FiliacaoSituacao_668a7c680adf8b2176913e01a6f27abe } from '../../../components/admin/FiliacaoSituacao'
+import { ParcelaSituacao as ParcelaSituacao_a9089a1c748cd126de37bbc664bbe203 } from '../../../components/admin/ParcelaSituacao'
+import { FiliacaoPix as FiliacaoPix_d31c2a15cb43c4a3c3186af98893cc0f } from '../../../components/admin/FiliacaoPix'
 import { ExportarInscritos as ExportarInscritos_087c1f27e736daf284699048456a401d } from '../../../components/admin/ExportarInscritos'
 import { ExportarInscricoesEvento as ExportarInscricoesEvento_404fed73f468ae124891cb1f5ec86a37 } from '../../../components/admin/ExportarInscricoesEvento'
 import { LinkPendentes as LinkPendentes_56ea925ca220f8f1ff4e0b4f989a07cc } from '../../../components/admin/LinkPendentes'
@@ -60,6 +63,9 @@ export const importMap = {
   "/components/admin/BaixarEdital#BaixarEdital": BaixarEdital_632fd4f3febcc921631de04b552ccf54,
   "@/components/admin/ResultadoRowLabel#ResultadoRowLabel": ResultadoRowLabel_d741eb13e517cca6350fc18096b2bed7,
   "/components/admin/ImportarResultadoLink#ImportarResultadoLink": ImportarResultadoLink_7fe940e7283e138fcb72dd70f4492d27,
+  "/components/admin/FiliacaoSituacao#FiliacaoSituacao": FiliacaoSituacao_668a7c680adf8b2176913e01a6f27abe,
+  "/components/admin/ParcelaSituacao#ParcelaSituacao": ParcelaSituacao_a9089a1c748cd126de37bbc664bbe203,
+  "/components/admin/FiliacaoPix#FiliacaoPix": FiliacaoPix_d31c2a15cb43c4a3c3186af98893cc0f,
   "/components/admin/ExportarInscritos#ExportarInscritos": ExportarInscritos_087c1f27e736daf284699048456a401d,
   "/components/admin/ExportarInscricoesEvento#ExportarInscricoesEvento": ExportarInscricoesEvento_404fed73f468ae124891cb1f5ec86a37,
   "/components/admin/LinkPendentes#LinkPendentes": LinkPendentes_56ea925ca220f8f1ff4e0b4f989a07cc,

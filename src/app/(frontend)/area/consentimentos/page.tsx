@@ -4,6 +4,7 @@ import { PageHero } from '@/components/ui'
 import { exigirAtleta } from '@/lib/atleta/guarda'
 import { dataCurta } from '@/lib/format'
 import { inscricoesDoAtleta } from '@/lib/inscricoes/consultas'
+import { dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
 import { revogarConsentimentoForm } from './actions'
 
 export const metadata: Metadata = { title: 'Consentimentos', robots: { index: false } }
@@ -40,6 +41,7 @@ export default async function ConsentimentosPage({ searchParams }: Props) {
             <section key={i.id} className="card card--pad" aria-labelledby={`ins-${i.id}`}>
               <h2 id={`ins-${i.id}`} style={{ fontSize: 18 }}>
                 {evento?.nome ?? 'Evento'} · {i.protocolo}
+                {dependenteIdDaInscricao(i) != null ? ` · ${nomeDoInscrito(i)}` : ''}
               </h2>
               <div style={{ display: 'grid', gap: 14, marginTop: 14 }}>
                 {(i.consentimentos ?? []).map((c) => {

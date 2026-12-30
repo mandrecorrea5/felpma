@@ -5,6 +5,7 @@ import { formatarCpf } from '@/lib/cpf'
 import { dataHora } from '@/lib/format'
 import { categoriaPesoDaInscricao, ehCategoriaIdade, ehCategoriaPeso } from './categoria-peso'
 import { rotuloCategoriaIdade, rotuloCategoriaPeso } from './categorias-rotulo'
+import { nomeDoInscrito } from './inscricao-pessoa'
 import type { CampoFormulario } from './validacao'
 
 /**
@@ -33,9 +34,11 @@ type Linha = Record<string, string>
 const FIXAS: Coluna[] = [
   { chave: 'protocolo', titulo: 'Protocolo' },
   { chave: 'status', titulo: 'Situação' },
+  { chave: 'tipo', titulo: 'Tipo de inscrição' },
   { chave: 'enviadaEm', titulo: 'Enviada em' },
   { chave: 'formularioVersao', titulo: 'Versão do formulário' },
-  { chave: 'atleta', titulo: 'Atleta' },
+  { chave: 'atleta', titulo: 'Inscrito' },
+  { chave: 'conta', titulo: 'Conta responsável' },
   { chave: 'email', titulo: 'E-mail' },
   { chave: 'cpf', titulo: 'CPF' },
   { chave: 'nascimento', titulo: 'Nascimento' },
@@ -168,21 +171,28 @@ const linhaDe = (
   formulariosPorId: Map<string, Pick<FormularioInscricao, 'id' | 'titulo'>>,
 ): Linha => {
   const atleta = typeof inscricao.atleta === 'object' ? inscricao.atleta : null
+  const dependente = typeof inscricao.dependente === 'object' ? inscricao.dependente : null
   const responsavel = inscricao.responsavel ?? {}
   const formulario =
     typeof inscricao.formulario === 'object'
       ? inscricao.formulario
       : formulariosPorId.get(String(inscricao.formulario))
+  // O inscrito pode ser o titular da conta ou um dependente menor. Na planilha,
+  // "Inscrito" é sempre quem compete; "Conta responsável" é quem enviou e paga.
   const linha: Linha = {
     protocolo: inscricao.protocolo,
     status: labelOf(STATUS_INSCRICAO, inscricao.status),
+    tipo: dependente ? 'Dependente' : 'Titular',
     enviadaEm: dataHora(inscricao.enviadaEm),
     formularioVersao: String(inscricao.formularioVersao ?? ''),
     formulario: formulario?.titulo ?? '',
-    atleta: atleta?.nome ?? texto(inscricao.atleta),
+    atleta: nomeDoInscrito(inscricao),
+    conta: atleta?.nome ?? '',
     email: atleta?.email ?? '',
-    cpf: cpfDe(atleta),
-    nascimento: dataBR(atleta?.dataNascimento),
+    // O CPF da coluna é o do inscrito. O dependente não tem CPF no cadastro: se
+    // o formulário pedir, ele aparece na coluna da própria pergunta.
+    cpf: dependente ? '' : cpfDe(atleta),
+    nascimento: dataBR(dependente?.dataNascimento ?? atleta?.dataNascimento),
     telefone: atleta?.telefone ?? '',
     cidade: atleta?.cidade ?? '',
     uf: atleta?.uf ?? '',

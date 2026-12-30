@@ -15,6 +15,7 @@ import {
   MAX_COMPROVANTES_POR_EVENTO,
 } from '@/lib/inscricoes/comprovante'
 import { inscricoesDoAtleta } from '@/lib/inscricoes/consultas'
+import { dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
 import { enviarComprovante } from './actions'
 
 export const metadata: Metadata = { title: 'Comprovantes', robots: { index: false } }
@@ -119,7 +120,7 @@ export default async function ComprovantesPage({ searchParams }: Props) {
                 : `${eventosPendentes.length} competições estão pendentes`}{' '}
               de comprovante.
             </strong>{' '}
-            Um comprovante já quita todas as inscrições suas naquela competição.
+            Um comprovante já quita todas as inscrições suas e dos seus dependentes naquela competição.
           </div>
         ) : eventosDispensados.length > 0 && eventosParaComprovante.length === 0 ? (
           <div className="alerta alerta--ok" role="status">
@@ -203,7 +204,7 @@ export default async function ComprovantesPage({ searchParams }: Props) {
                   <small className="muted">
                     PDF ou foto (JPG/PNG), até {LIMITE_ARQUIVO_MB} MB. Dá para enviar até{' '}
                     {MAX_COMPROVANTES_POR_EVENTO} comprovantes por competição (pagamento
-                    dividido) — um só já vale por todas as suas inscrições nela.
+                    dividido) — um só já vale por todas as suas inscrições e as dos seus dependentes nela.
                   </small>
                 </div>
               </FormularioAcao>
@@ -264,7 +265,11 @@ export default async function ComprovantesPage({ searchParams }: Props) {
                       <strong>{nomeDoEvento(grupo.evento)}</strong>
                       <span className="muted" style={{ fontSize: 13 }}>
                         {grupo.inscricoes
-                          .map((inscricao) => labelOf(STATUS_INSCRICAO, inscricao.status))
+                          .map((inscricao) =>
+                            dependenteIdDaInscricao(inscricao) != null
+                              ? `${nomeDoInscrito(inscricao)} · ${labelOf(STATUS_INSCRICAO, inscricao.status)}`
+                              : labelOf(STATUS_INSCRICAO, inscricao.status),
+                          )
                           .join(' · ')}
                       </span>
                     </div>

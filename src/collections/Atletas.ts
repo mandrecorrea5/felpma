@@ -1,14 +1,10 @@
-import type {
-  CollectionBeforeChangeHook,
-  CollectionBeforeValidateHook,
-  CollectionConfig,
-} from 'payload'
+import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 import { APIError } from 'payload'
-import { atletaOuPainel, isAdmin, isAdminField } from '../access'
-import { cifrar, ehCifrado, hashBusca } from '../lib/crypto/campos'
-import { cpfValido, mascararCpf, normalizarCpf } from '../lib/cpf'
+import { atletaOuEditor, atletaOuPainel, isAdmin, isAdminField } from '../access'
+import { preparaCpf } from '../lib/cpf-campos'
 import { SEXOS } from '../lib/constants'
 import { emailAtivacaoConta, emailRecuperacaoSenha } from '../lib/email-templates'
+import { sincronizarPessoaDaConta } from '../lib/filiacao/pessoas'
 import { auditarAcesso } from '../lib/lgpd/auditoria'
 
 /**
@@ -23,24 +19,6 @@ import { auditarAcesso } from '../lib/lgpd/auditoria'
  * O CPF nunca é gravado em claro: `cpf` guarda o texto cifrado (AES-256-GCM) e
  * `cpfHash` é o índice cego usado para busca e unicidade.
  */
-const preparaCpf: CollectionBeforeValidateHook = ({ data }) => {
-  const bruto = data?.cpf
-  if (typeof bruto !== 'string' || bruto.length === 0) return data
-  if (ehCifrado(bruto)) return data
-
-  const digitos = normalizarCpf(bruto)
-  if (!cpfValido(digitos)) {
-    throw new APIError('CPF inválido. Confira os números e tente de novo.', 400)
-  }
-
-  return {
-    ...data,
-    cpf: cifrar(digitos),
-    cpfHash: hashBusca(digitos),
-    cpfMascara: mascararCpf(digitos),
-  }
-}
-
 /**
  * Registra quando o acesso foi liberado — pela ativação por e-mail ou por um
  * administrador. Reabrir o documento de uma conta já ativa não reescreve a data.
@@ -126,11 +104,12 @@ export const Atletas: CollectionConfig = {
     admin: () => false,
     create: isAdmin,
     read: atletaOuPainel,
-    update: atletaOuPainel,
+    update: atletaOuEditor,
     delete: isAdmin,
   },
   defaultSort: 'nome',
   hooks: {
+    afterChange: [sincronizarPessoaDaConta],
     afterOperation: [auditarAcesso('atletas')],
     beforeValidate: [preparaCpf],
     beforeChange: [registraAprovacao, protegeDataNascimento],
@@ -158,6 +137,19 @@ export const Atletas: CollectionConfig = {
       type: 'text',
       admin: { readOnly: true, description: 'Guardado cifrado. Revelação auditada na Fase 2.' },
       access: { create: () => false, update: () => false },
+    },
+    {
+      name: 'pessoa',
+      label: 'Pessoa (registro de filiação)',
+      type: 'relationship',
+      relationTo: 'pessoas',
+      unique: true,
+      index: true,
+      access: { update: isAdminField },
+      admin: {
+        description:
+          'Registro canônico de atleta/treinador/árbitro. É criado automaticamente ao salvar a conta e é usado pela filiação.',
+      },
     },
     {
       name: 'dataNascimento',
@@ -197,6 +189,14 @@ export const Atletas: CollectionConfig = {
           admin: { width: '15%' },
         },
         { name: 'cidade', type: 'text', admin: { width: '35%' } },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        { name: 'cep', label: 'CEP', type: 'text', admin: { width: '25%' } },
+        { name: 'endereco', label: 'Endereço', type: 'text', admin: { width: '45%' } },
+        { name: 'bairro', label: 'Bairro', type: 'text', admin: { width: '30%' } },
       ],
     },
     {
@@ -258,6 +258,17 @@ export const Atletas: CollectionConfig = {
           ],
         },
       ],
+    },
+    {
+      name: 'dependentes',
+      label: 'Dependentes (menores)',
+      type: 'join',
+      collection: 'dependentes',
+      on: 'responsavel',
+      admin: {
+        description:
+          'Menores cadastrados por esta conta para a inscrição de terceiros. O dependente não tem login: as inscrições dele aparecem na área do atleta desta conta.',
+      },
     },
   ],
 }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { decifrar, ehCifrado } from '@/lib/crypto/campos'
 import { atletaAtual } from '@/lib/atleta/sessao'
 import { inscricoesDoAtleta } from '@/lib/inscricoes/consultas'
+import { dependentesDoAtleta, dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +13,10 @@ export async function GET() {
     return NextResponse.json({ erro: 'Entre na sua conta para exportar.' }, { status: 401 })
   }
 
-  const inscricoes = await inscricoesDoAtleta(atleta.id)
+  const [inscricoes, dependentes] = await Promise.all([
+    inscricoesDoAtleta(atleta.id),
+    dependentesDoAtleta(atleta.id),
+  ])
 
   const dados = {
     formato: 'felpma.dados.v1',
@@ -28,12 +32,30 @@ export async function GET() {
       criadaEm: atleta.createdAt,
       aceitePrivacidade: atleta.aceitePrivacidade ?? null,
     },
+    dependentes: dependentes.map((d) => ({
+      nome: d.nome,
+      dataNascimento: d.dataNascimento,
+      sexo: d.sexo,
+      parentesco: d.parentesco,
+      cadastradoEm: d.createdAt,
+    })),
     inscricoes: inscricoes.map((i) => {
       const evento = typeof i.evento === 'object' ? i.evento : null
       const formulario = typeof i.formulario === 'object' ? i.formulario : null
+      const dependente = typeof i.dependente === 'object' ? i.dependente : null
       return {
         protocolo: i.protocolo,
         evento: evento?.nome ?? null,
+        inscrito: nomeDoInscrito(i),
+        paraDependente: dependenteIdDaInscricao(i) != null,
+        dependente: dependente
+          ? {
+              nome: dependente.nome,
+              dataNascimento: dependente.dataNascimento,
+              sexo: dependente.sexo,
+              parentesco: dependente.parentesco,
+            }
+          : null,
         formulario: formulario?.titulo ?? null,
         formularioVersao: i.formularioVersao,
         status: i.status,

@@ -6,7 +6,7 @@ import type {
   Validate,
 } from 'payload'
 import { APIError } from 'payload'
-import { donoDaInscricao, doPainel, isAdmin, isAdminUser } from '../access'
+import { authenticated, donoDaInscricao, isAdmin, isAdminUser } from '../access'
 import { cifrar, ehCifrado } from '../lib/crypto/campos'
 import { normalizarCpf } from '../lib/cpf'
 import { CAMPO_COMPROVANTE, STATUS_INSCRICAO } from '../lib/constants'
@@ -18,6 +18,7 @@ import {
   statusTemPendenciaDeComprovante,
 } from '../lib/inscricoes/comprovante-regra'
 import { gerarCsvInscricoes, respostaCsv } from '../lib/inscricoes/exportacao'
+import { ehMenorDeIdade, idadeEm } from '../lib/inscricoes/idade'
 import { gerarProtocolo } from '../lib/inscricoes/protocolo'
 import { auditarAcesso, registrarAcesso } from '../lib/lgpd/auditoria'
 
@@ -49,6 +50,88 @@ const preparaInscricao: CollectionBeforeChangeHook = async ({
   if (!data?.categoriaPeso) {
     const categoriaPeso = categoriaPesoDeRespostas(data?.respostas)
     if (categoriaPeso) data.categoriaPeso = categoriaPeso
+  }
+
+  // Inscrição de terceiro: a conta (`atleta`) continua sendo a dona do registro,
+  // mas quem compete é o menor (`dependente`). Congelamos o nome e a idade no
+  // momento do envio — renomear ou corrigir o dependente depois não reescreve o
+  // que a federação recebeu — e conferimos se o menor realmente pertence à
+  // conta. A idade é revalidada aqui porque o dependente pode ter completado 18
+  // anos entre o cadastro e a inscrição.
+  const dependenteId =
+    typeof data?.dependente === 'object' ? data.dependente?.id : data?.dependente
+  const dependenteAnterior =
+    typeof originalDoc?.dependente === 'object'
+      ? originalDoc.dependente?.id
+      : originalDoc?.dependente
+  const dependenteMudou =
+    operation === 'create' || String(dependenteId ?? '') !== String(dependenteAnterior ?? '')
+
+  if (dependenteId != null && dependenteMudou) {
+    let dependente: {
+      dataNascimento?: null | string
+      nome?: null | string
+      responsavel?: null | number | { id: number }
+    } | null = null
+
+    try {
+      dependente = await req.payload.findByID({
+        collection: 'dependentes',
+        id: dependenteId,
+        depth: 0,
+        overrideAccess: true,
+      })
+    } catch {
+      throw new APIError('Dependente não encontrado.', 400)
+    }
+
+    if (!dependente?.nome || !dependente.dataNascimento) {
+      throw new APIError('Dependente não encontrado.', 400)
+    }
+
+    const responsavelId =
+      typeof dependente.responsavel === 'object'
+        ? dependente.responsavel?.id
+        : dependente.responsavel
+    const contaId =
+      (typeof data.atleta === 'object' ? data.atleta?.id : data.atleta) ??
+      (typeof originalDoc?.atleta === 'object'
+        ? originalDoc.atleta?.id
+        : originalDoc?.atleta)
+    if (contaId != null && String(responsavelId) !== String(contaId)) {
+      throw new APIError('Este dependente não pertence à conta da inscrição.', 400)
+    }
+
+    if (!ehMenorDeIdade(dependente.dataNascimento)) {
+      throw new APIError(
+        'A inscrição para terceiros é exclusiva para menores de 18 anos. Para inscrever um adulto, ele precisa criar a própria conta.',
+        400,
+      )
+    }
+
+    // Quem muda o menor inscrito está mudando o titular do registro: o nome e a
+    // idade acompanham (o snapshot só é congelado depois deste primeiro save).
+    data.inscritoNome = dependente.nome
+    data.menorDeIdade = true
+    data.idadeNaInscricao = idadeEm(dependente.dataNascimento)
+  }
+
+  // Inscrição criada direto no painel: guarda o nome de quem compete mesmo sem
+  // passar pela server action. O site sempre manda `inscritoNome`.
+  if (!data.inscritoNome && operation === 'create' && data.atleta != null) {
+    const conta =
+      typeof data.atleta === 'object'
+        ? data.atleta
+        : await req.payload
+            .findByID({
+              collection: 'atletas',
+              id: data.atleta,
+              depth: 0,
+              select: { nome: true },
+              overrideAccess: true,
+            })
+            .catch(() => null)
+    if (conta?.nome) data.inscritoNome = conta.nome
   }
 
   // Dispensa do comprovante (homologação sem pagamento): a decisão é do painel
@@ -361,6 +444,8 @@ export const Inscricoes: CollectionConfig = {
     group: 'Inscrições',
     defaultColumns: [
       'protocolo',
+      'inscritoNome',
+      'dependente',
       'atleta',
       'categoriaPeso',
       'evento',
@@ -368,9 +453,9 @@ export const Inscricoes: CollectionConfig = {
       'situacaoComprovante',
       'enviadaEm',
     ],
-    listSearchableFields: ['protocolo', 'categoriaPeso'],
+    listSearchableFields: ['protocolo', 'inscritoNome', 'categoriaPeso'],
     description:
-      'Dados pessoais: leia só o necessário e registre o motivo do acesso. Use o bloco "Exportar inscrições" no topo para baixar o CSV de um evento. Para homologar sem comprovante (equipe da federação, cortesia ou pagamento conferido fora), marque "Homologar sem comprovante de pagamento" na barra lateral.',
+      'Dados pessoais: leia só o necessário e registre o motivo do acesso. Use o bloco "Exportar inscrições" no topo para baixar o CSV de um evento. Inscrições para terceiros aparecem com o menor no campo "Menor inscrito" e a conta que responde por ele em "Conta responsável". Para homologar sem comprovante (equipe da federação, cortesia ou pagamento conferido fora), marque "Homologar sem comprovante de pagamento" na barra lateral.',
     components: {
       beforeListTable: ['/components/admin/ExportarInscricoesEvento#ExportarInscricoesEvento'],
     },
@@ -378,7 +463,7 @@ export const Inscricoes: CollectionConfig = {
   access: {
     create: () => false,
     read: donoDaInscricao,
-    update: ({ req: { user } }) => doPainel(user),
+    update: authenticated,
     delete: isAdmin,
   },
   endpoints: [
@@ -500,12 +585,28 @@ export const Inscricoes: CollectionConfig = {
       fields: [
         {
           name: 'atleta',
-          label: 'Atleta',
+          label: 'Conta responsável',
           type: 'relationship',
           relationTo: 'atletas',
           required: true,
           index: true,
-          admin: { width: '50%' },
+          admin: {
+            width: '34%',
+            description:
+              'Conta da área do atleta que enviou a inscrição. É ela que vê, paga e acompanha o registro, inclusive quando a inscrição é para um dependente.',
+          },
+        },
+        {
+          name: 'dependente',
+          label: 'Menor inscrito (terceiro)',
+          type: 'relationship',
+          relationTo: 'dependentes',
+          index: true,
+          admin: {
+            width: '33%',
+            description:
+              'Preenchido quando a inscrição é para um dependente menor de 18 anos. Em branco, o inscrito é o próprio titular da conta.',
+          },
         },
         {
           name: 'evento',
@@ -514,9 +615,19 @@ export const Inscricoes: CollectionConfig = {
           relationTo: 'competicoes',
           required: true,
           index: true,
-          admin: { width: '50%' },
+          admin: { width: '33%' },
         },
       ],
+    },
+    {
+      name: 'inscritoNome',
+      label: 'Inscrito',
+      type: 'text',
+      admin: {
+        readOnly: true,
+        description:
+          'Nome de quem compete, congelado no envio. Em inscrições para terceiros, é o nome do dependente; nas demais, o nome da conta.',
+      },
     },
     {
       name: 'categoriaPeso',
@@ -682,7 +793,7 @@ export const Inscricoes: CollectionConfig = {
       admin: {
         position: 'sidebar',
         description:
-          'Libera a inscrição sem exigir o comprovante: equipe da federação, cortesia/convite ou pagamento conferido fora do sistema. Ao marcar, a situação vira "Aprovada" se ainda estiver "Recebida" ou "Em análise". A dispensa vale para todas as inscrições do atleta neste evento.',
+          'Libera a inscrição sem exigir o comprovante: equipe da federação, cortesia/convite ou pagamento conferido fora do sistema. Ao marcar, a situação vira "Aprovada" se ainda estiver "Recebida" ou "Em análise". A dispensa vale para todas as inscrições da conta neste evento, inclusive as dos dependentes.',
       },
     },
     {

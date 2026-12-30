@@ -581,6 +581,7 @@ await payload.updateGlobal({
     perfis: [
       {
         nome: 'Atleta',
+        tipo: 'atleta',
         descricao: 'Para competir em eventos oficiais e ser convocado.',
         formulario: fichaFiliacao.id,
         documentos: [
@@ -592,7 +593,22 @@ await payload.updateGlobal({
         ].map((item) => ({ item })),
       },
       {
+        nome: 'Atleta Social',
+        tipo: 'atleta-social',
+        descricao:
+          'Para atletas com tarifa social, com anuidade reduzida ou gratuita. Sujeita à aprovação da secretaria; não tem parcelamento.',
+        documentos: [
+          'Documento de identidade (RG ou certidão de nascimento)',
+          'CPF',
+          'Foto 3x4 recente',
+          'Atestado médico de aptidão esportiva',
+          'Autorização do responsável (menores de 18 anos)',
+          'Comprovação da condição social, quando solicitada pela federação',
+        ].map((item) => ({ item })),
+      },
+      {
         nome: 'Técnico',
+        tipo: 'tecnico',
         descricao: 'Para atuar como treinador em competições.',
         documentos: [
           'Documento de identidade e CPF',
@@ -603,6 +619,7 @@ await payload.updateGlobal({
       },
       {
         nome: 'Árbitro',
+        tipo: 'arbitro',
         descricao: 'Para compor o quadro de arbitragem estadual.',
         documentos: [
           'Documento de identidade e CPF',
@@ -612,7 +629,8 @@ await payload.updateGlobal({
       },
       {
         nome: 'Clube / CT',
-        descricao: 'Para filiar sua entidade e inscrever atletas.',
+        tipo: 'clube',
+        descricao: 'A filiação de clube é feita pela secretaria da federação.',
         documentos: [
           'Estatuto social e ata de eleição',
           'CNPJ',
@@ -623,27 +641,36 @@ await payload.updateGlobal({
       },
     ],
     passos: [
-      { titulo: 'Reúna os documentos', texto: 'Confira a lista do seu perfil' },
-      { titulo: 'Envie para a federação', texto: 'Pelo formulário ou por e-mail' },
-      { titulo: 'Pague a anuidade', texto: 'Pix ou boleto' },
-      { titulo: 'Receba a confirmação', texto: 'Após aprovação da federação' },
+      { titulo: 'Crie sua conta ou entre', texto: 'Atletas, treinadores e responsáveis usam a área do atleta' },
+      { titulo: 'Solicite a filiação', texto: 'Escolha o tipo e confira a categoria e o valor' },
+      { titulo: 'Pague o Pix e envie o comprovante', texto: 'O QR aparece na área; atleta e treinador podem parcelar em até 3x' },
+      { titulo: 'Aguarde a aprovação', texto: 'A secretaria confere e gera o número de registro' },
     ],
+    linkRenovacao: '/area/filiacao',
     faq: [
       {
-        pergunta: 'Quanto tempo leva a aprovação?',
-        resposta: '[Prazo de análise definido pela federação.]',
+        pergunta: 'Como faço para me filiar?',
+        resposta:
+          'Crie sua conta ou entre na área do atleta, abra Filiação e solicite o tipo desejado. Atletas e treinadores precisam do cadastro no site; o clube é filiado pela secretaria.',
+      },
+      {
+        pergunta: 'Como pago a filiação?',
+        resposta:
+          'Pelo QR Pix exibido na área. Atleta (regular) e treinador podem optar por até 3x; Atleta Social não parcela. Envie o comprovante de cada parcela e a secretaria confirma. Árbitros não pagam.',
       },
       {
         pergunta: 'Menores de idade podem se filiar?',
-        resposta: '[Regras para atletas menores, com autorização do responsável.]',
+        resposta:
+          'Sim. O responsável legal cria a conta dele, cadastra o menor em Dependentes (com CPF) e solicita a filiação pelo botão Filiar este menor.',
       },
       {
         pergunta: 'Preciso estar vinculado a um clube?',
-        resposta: '[Regras de vínculo com clube ou CT filiado.]',
+        resposta:
+          'O vínculo com clube ou CT é opcional no cadastro e pode ser ajustado pela federação depois.',
       },
       {
         pergunta: 'Como transferir meu registro de outro estado?',
-        resposta: '[Procedimento de transferência.]',
+        resposta: 'Fale com a federação pelo canal de contato; a transferência é analisada caso a caso.',
       },
     ],
   },

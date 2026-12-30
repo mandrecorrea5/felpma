@@ -20,7 +20,7 @@ import {
 } from '@/lib/inscricoes/categorias-rotulo'
 import {
   formularioPublicado,
-  inscricoesDoAtletaNoEvento,
+  inscricoesDoInscritoNoEvento,
   inscritosNoEvento,
 } from '@/lib/inscricoes/consultas'
 import { estadoInscricao, type EventoParaInscricao } from '@/lib/inscricoes/estado'
@@ -28,6 +28,7 @@ import {
   comprovantesDoEvento,
   estaPendenteDeComprovante,
 } from '@/lib/inscricoes/comprovante'
+import { dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
 import { getPayloadClient } from '@/lib/payload'
 import { cancelarInscricao } from './actions'
 
@@ -119,7 +120,13 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
   // mesma da página do evento: nada de link que leva a uma tela bloqueada.
   const formularioDoEvento = evento ? await formularioPublicado(evento.id) : null
   const inscricoesDoEvento =
-    evento && atleta ? await inscricoesDoAtletaNoEvento(evento.id, atleta.id) : []
+    evento && atleta
+      ? await inscricoesDoInscritoNoEvento(
+          evento.id,
+          atleta.id,
+          dependenteIdDaInscricao(inscricao),
+        )
+      : []
   const inscritos =
     evento && evento.limiteVagas ? await inscritosNoEvento(evento) : 0
   const estadoDoEvento = evento
@@ -159,6 +166,10 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
     return item
   }) as Snapshot[]
   const podeCancelar = ['recebida', 'em-analise'].includes(inscricao.status)
+  const dependenteId = dependenteIdDaInscricao(inscricao)
+  const nomeInscrito = nomeDoInscrito(inscricao)
+  const dependente =
+    typeof inscricao.dependente === 'object' ? inscricao.dependente : null
   const responsavel = (inscricao.responsavel ?? {}) as {
     nome?: null | string
     parentesco?: null | string
@@ -247,7 +258,7 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
             </div>
             <div>
               <Link
-                href={`/inscricoes/${evento.slug}/formulario`}
+                href={`/inscricoes/${evento.slug}/formulario${dependenteId != null ? `?para=${dependenteId}` : ''}`}
                 className="btn btn--sm btn--azul"
               >
                 Adicionar outra categoria
@@ -296,6 +307,26 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
                   federação para regularizar antes da competição.
                 </p>
               ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {dependenteId != null ? (
+          <section aria-labelledby="inscrito">
+            <div className="card card--pad">
+              <small id="inscrito" className="muted">
+                Menor inscrito
+              </small>
+              <p style={{ fontSize: 22, fontWeight: 700, margin: '4px 0 0' }} data-ndovu-mask>
+                {nomeInscrito}
+              </p>
+              <p className="muted" style={{ margin: '6px 0 0', fontSize: 14 }} data-ndovu-mask>
+                {dependente?.dataNascimento
+                  ? `${dataLonga(dependente.dataNascimento)} · ${dependente.sexo === 'F' ? 'Feminino' : 'Masculino'} · `
+                  : ''}
+                inscrição feita pela conta {atleta.nome}. O responsável legal está identificado
+                abaixo.
+              </p>
             </div>
           </section>
         ) : null}

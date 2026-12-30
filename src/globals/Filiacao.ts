@@ -32,12 +32,42 @@ export const Filiacao: GlobalConfig = {
               required: true,
               admin: { width: '40%', placeholder: 'Atleta' },
             },
-            { name: 'anuidade', label: 'Anuidade (R$)', type: 'number', admin: { width: '30%' } },
+            {
+              name: 'tipo',
+              label: 'Tipo na filiação',
+              type: 'select',
+              options: [
+                { label: 'Atleta', value: 'atleta' },
+                { label: 'Atleta Social', value: 'atleta-social' },
+                { label: 'Treinador', value: 'tecnico' },
+                { label: 'Árbitro', value: 'arbitro' },
+                { label: 'Clube', value: 'clube' },
+              ],
+              admin: {
+                width: '30%',
+                description:
+                  'Liga o perfil editorial ao fluxo da área. Se ficar vazio, o site tenta reconhecer pelo nome.',
+              },
+            },
+            {
+              name: 'anuidade',
+              label: 'Anuidade (R$ antiga)',
+              type: 'number',
+              admin: {
+                width: '30%',
+                hidden: true,
+                description: 'Campo antigo. O valor agora vem de Filiação › Valores de filiação.',
+              },
+            },
             {
               name: 'linkInscricao',
-              label: 'Link para iniciar',
+              label: 'Link para iniciar (antigo)',
               type: 'text',
-              admin: { width: '30%', description: 'Formulário ou e-mail (mailto:).' },
+              admin: {
+                width: '30%',
+                hidden: true,
+                description: 'Campo antigo. O CTA agora leva para a área do filiado.',
+              },
             },
           ],
         },

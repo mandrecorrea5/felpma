@@ -72,6 +72,7 @@ preenchimento **somente com login**.
 | 30/10/2026 | SMTP por variáveis de ambiente (provedor ainda não contratado; em dev o link sai no terminal) |
 | 30/10/2026 | **Sem confirmação de e-mail por enquanto**: cadastro novo entra "pendente" e só é liberado pela aprovação de um administrador no painel |
 | 09/11/2026 | **Substituído:** ativação por e-mail (Resend) libera a conta automaticamente; o admin só ativa manualmente como contingência. A inscrição também envia e-mail de confirmação |
+| 07/12/2026 | **Inscrição para terceiros:** a conta do responsável pode cadastrar N **dependentes menores de 18** (coleção `dependentes`, sem login) e inscrever cada um no evento. `inscricoes.atleta` continua sendo a conta; `inscricoes.dependente` e `inscricoes.inscritoNome` identificam quem compete. A modalidade é só para menores — a idade é revalidada no cadastro e no envio. Contas criadas com dados de filhos continuam permitidas |
 
 Com isso, a **Fase 1** entrega o MVP completo de inscrições **e** a área do filiado Nível 1.
 O que sai do escopo imediato: perfil esportivo, upload de documentos pessoais, anuidade,
@@ -883,8 +884,9 @@ por um técnico/CT em uma única conta; integração com sistema da confederaç�
 
 ## 15. Riscos e decisões abertas (precisam da sua resposta)
 
-1. **Uma conta = um atleta?** (recomendado) Ou um responsável/técnico com N atletas na mesma
-   conta? A segunda opção muda o modelo de dados e a tela inicial.
+1. ~~**Uma conta = um atleta?**~~ **Resolvido em 07/12/2026:** a conta é do responsável, que pode
+   inscrever o próprio titular **e** dependentes menores (sem login). Técnico/CT inscrevendo
+   vários atletas adultos continua fora do escopo.
 2. **O formulário coleta dado de saúde/atestado?** Se sim, entra o art. 11 (consentimento
    específico destacado) e o RIPD é obrigatório. Se não, muito do peso de LGPD diminui.
 3. **Quem é o encarregado (DPO) e qual o canal público?** Sem isso, a política de privacidade

@@ -19,6 +19,12 @@ import type { RespostaSnapshot } from './validacao'
  */
 export async function enviarConfirmacaoInscricao(args: {
   atleta: Pick<Atleta, 'email' | 'nome'>
+  /** Quem compete, quando não é o titular da conta. */
+  inscrito?: null | {
+    dataNascimento?: null | string
+    dependente: boolean
+    nome: string
+  }
   evento: Pick<
     Competicao,
     'cidade' | 'dataFim' | 'dataInicio' | 'local' | 'nome' | 'pesagem' | 'uf' | 'valorInscricao'
@@ -31,6 +37,7 @@ export async function enviarConfirmacaoInscricao(args: {
   respostas: RespostaSnapshot[]
 }): Promise<boolean> {
   const { atleta, evento, inscricao, payload, respostas } = args
+  const inscrito = args.inscrito ?? null
   const local = [evento.local, evento.cidade, evento.uf]
     .filter((parte): parte is string => Boolean(parte))
     .join(' · ')
@@ -40,7 +47,14 @@ export async function enviarConfirmacaoInscricao(args: {
   let anexo: { content: string; contentType: string; filename: string } | null = null
   try {
     const config = await getConfiguracoes()
-    const pdf = await gerarComprovanteInscricao({ atleta, config, evento, inscricao, respostas })
+    const pdf = await gerarComprovanteInscricao({
+      atleta,
+      config,
+      evento,
+      inscricao,
+      ...(inscrito ? { inscrito } : {}),
+      respostas,
+    })
     anexo = {
       // O Resend espera o conteúdo em base64.
       content: pdf.toString('base64'),
@@ -58,6 +72,7 @@ export async function enviarConfirmacaoInscricao(args: {
       detalhes: detalhesDasRespostas(respostas),
       enviadaEm: dataHora(inscricao.enviadaEm),
       evento: evento.nome,
+      ...(inscrito?.dependente ? { inscrito: inscrito.nome } : {}),
       local: local || undefined,
       nome: atleta.nome,
       protocolo: inscricao.protocolo,
@@ -65,7 +80,9 @@ export async function enviarConfirmacaoInscricao(args: {
       situacao: labelOf(STATUS_INSCRICAO, inscricao.status),
     })
 
-  const subject = `Inscrição confirmada — ${evento.nome}`
+  const subject = inscrito?.dependente
+    ? `Inscrição de ${inscrito.nome} confirmada — ${evento.nome}`
+    : `Inscrição confirmada — ${evento.nome}`
 
   try {
     await payload.sendEmail({

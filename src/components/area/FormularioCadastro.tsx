@@ -16,9 +16,12 @@ import { SEXOS } from '@/lib/constants'
 
 type Valores = {
   aceite: boolean
+  bairro: string
+  cep: string
   cidade: string
   cpf: string
   email: string
+  endereco: string
   nascimento: string
   nome: string
   senha: string
@@ -29,9 +32,12 @@ type Valores = {
 
 const INICIAL: Valores = {
   aceite: false,
+  bairro: '',
+  cep: '',
   cidade: '',
   cpf: '',
   email: '',
+  endereco: '',
   nascimento: '',
   nome: '',
   senha: '',
@@ -269,6 +275,44 @@ export function FormularioCadastro({
         </div>
       </div>
 
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="cep">CEP</label>
+          <input
+            id="cep"
+            name="cep"
+            className="input"
+            data-ndovu-mask
+            inputMode="numeric"
+            autoComplete="postal-code"
+            value={valores.cep}
+            onChange={(e) => definir('cep', e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="endereco">Endereço</label>
+          <input
+            id="endereco"
+            name="endereco"
+            className="input"
+            autoComplete="street-address"
+            value={valores.endereco}
+            onChange={(e) => definir('endereco', e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="bairro">Bairro</label>
+          <input
+            id="bairro"
+            name="bairro"
+            className="input"
+            autoComplete="address-level3"
+            value={valores.bairro}
+            onChange={(e) => definir('bairro', e.target.value)}
+          />
+        </div>
+      </div>
+
       <div className="field">
         <label htmlFor="senha">Senha *</label>
         <input
@@ -313,7 +357,8 @@ export function FormularioCadastro({
             <Link href="/institucional/politica-de-privacidade" target="_blank">
               aviso de privacidade
             </Link>
-            . Seus dados são usados para a sua inscrição e para o contato da federação. *
+            . Seus dados são usados para a sua inscrição, para a filiação e para o contato da
+            federação. *
           </span>
         </label>
         {erroDe('aceite') ? (

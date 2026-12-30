@@ -24,7 +24,8 @@ export default async function PrivacidadePage() {
             Baixar meus dados
           </h2>
           <p className="muted" style={{ marginTop: 8 }}>
-            Gera um arquivo JSON com sua conta, inscrições e consentimentos registrados.
+            Gera um arquivo JSON com sua conta, seus dependentes, inscrições e consentimentos
+            registrados — inclusive as inscrições feitas para menores sob sua responsabilidade.
           </p>
           <a
             href="/area/privacidade/exportar"
@@ -51,7 +52,8 @@ export default async function PrivacidadePage() {
             Excluir minha conta
           </h2>
           <div className="alerta alerta--erro" style={{ marginTop: 12 }}>
-            A exclusão apaga sua conta e suas inscrições. Não é possível desfazer. Se houver
+            A exclusão apaga sua conta, seus dependentes e suas inscrições. Não é possível desfazer.
+            Se houver
             obrigação legal de guarda (por exemplo, prestação de contas de um evento já realizado),
             a federação poderá manter apenas o registro mínimo exigido por lei, sem seus dados de
             contato.

@@ -37,7 +37,8 @@ pnpm dev
 | Resultados | `/resultados`, `/resultados/[slug]` | Resultados (tabela por atleta e/ou súmula PDF) |
 | Recordes estaduais | `/recordes` | Recordes |
 | Centros de Treinamento | `/centros`, `/centros/[slug]` | Centros (com mapa OpenStreetMap) |
-| Filiação | `/filiacao` | Filiação (global): perfis, documentos, anuidade, FAQ |
+| Filiação | `/filiacao` | Filiação (global): perfis, documentos, FAQ + tabela de valores (quando publicada) e CTA para a área |
+| Filiação na área | `/area/filiacao` | Registro do titular e dos dependentes, QR Pix, comprovante e acompanhamento |
 | A Federação | `/federacao` | A Federação (global) + Diretoria |
 | Documentos | `/documentos` | Documentos (estatuto, regulamentos, editais…) |
 | Transparência | `/transparencia` | Documentos das categorias de prestação de contas, atas, convênios e estatuto |
@@ -57,7 +58,9 @@ Também ficam disponíveis `sitemap.xml`, `robots.txt`, metadados de compartilha
 - **Curtidas nas notícias**: coração com contador na página da notícia e o número nos cards da listagem e da home. É anônimo: cada navegador recebe um UUID em cookie httpOnly `felpma-visitante` e curte/descurte uma vez por notícia — sem conta, sem IP, sem e-mail. O contador em `noticias.curtidas` é recalculado a partir da coleção **Curtidas** a cada clique (a fonte da verdade é a coleção); o índice único `(noticia, chave)` impede curtida duplicada em cliques simultâneos.
 - **Área do atleta**: o cabeçalho e o rodapé apontam para `/area`; *Configurações do site › Links externos* permite sobrescrever com um endereço externo (ex.: SSO).
 - **Mais de uma categoria de idade**: quando *Formulários de inscrição › Inscrições por atleta* é maior que 1, o campo de **categoria de idade** vira uma lista de caixas e o atleta escolhe **todas as categorias de uma vez** — cada uma vira uma inscrição com protocolo, comprovante e confirmação próprios. A pesagem é uma só, então todas as inscrições do atleta no evento têm de ficar na **mesma categoria de peso** (o formulário só oferece o kg já usado); repetir uma faixa já inscrita é recusado e a lista esconde as categorias que ele já tem. O limite de inscrições do formulário e as vagas do evento são conferidos antes de gravar; se algo falhar no meio, as inscrições daquela tentativa são desfeitas. Quem já se inscreveu antes também pode usar **Adicionar categoria** no detalhe da inscrição.
+- **Inscrição para terceiros (menores de 18)**: o responsável cadastra um ou mais **dependentes** em *Área do atleta › Dependentes* (nome, nascimento, sexo e parentesco). Na hora de preencher, escolhe **Para quem é esta inscrição?** — o próprio titular ou um menor. Cada pessoa tem inscrição, protocolo, categoria e limite próprios; a conta (`inscricoes.atleta`) continua sendo a do responsável, que vê, paga e recebe os e-mails. O menor **não tem login**. A modalidade é exclusiva para menores de 18 anos: a data é revalidada no cadastro do dependente e de novo na server action (quem completou 18 não pode ser inscrito por aqui). Nada impede que um pai crie uma conta com os dados do filho — nesse caso ele usa a conta normalmente. No painel, a inscrição mostra **Menor inscrito** e **Conta responsável**; o CSV ganhou as colunas *Tipo de inscrição*, *Inscrito* e *Conta responsável*.
 - **Nome das categorias**: o site mostra a categoria de idade com a faixa etária entre parênteses — *Sub-20 (18 a 20 anos)* — e a categoria de peso só com os kg — *95 kg* —, mesmo que a opção no painel esteja escrita "Sub-20 – 18 a 20 anos" ou "Sub-20, Adulto e Master — 95 kg". A regra vale no formulário, na revisão, na área do atleta, no CSV e no comprovante de inscrição (`src/lib/inscricoes/categorias-rotulo.ts`). O valor gravado da opção não muda.
+- **Filiação**: o cadastro da conta é obrigatório para atletas, treinadores e responsáveis legais; menores entram por **Dependentes**, com CPF. A tabela de valores fica em *Filiação › Valores de filiação* (a de 2027 já vem preenchida, inclusive **Atleta Social**) e só aparece em `/filiacao` quando *Configurações de filiação › Publicar tabela de valores* é ligado. As solicitações só abrem com *Abrir solicitações de filiação*. O clube é cadastrado/filiado pela secretaria, sem fluxo no site; o árbitro pode ser cadastrado pelo site ou pela secretaria e não paga. **Atleta (regular) e treinador podem parcelar a anuidade em até 3x**; cada parcela tem seu QR Pix (BR Code estático, sem gateway) e comprovante próprio. A secretaria controla cada parcela em *Filiação › Parcelas de filiação*; a filiação só fica **Ativa** depois da última parcela paga (ou quando isenta). Detalhes em [Filiação](#filiação).
 - **Evento já preenchido sai dos disponíveis**: depois que o atleta se inscreve em um evento, ele deixa de aparecer em **Formulários disponíveis** na área e fica só em **Formulários preenchidos** — nada de *Preencher agora* para quem já preencheu. Outra categoria de idade continua possível pelo botão **Adicionar categoria** da inscrição existente (e pelo *Inscrever em outra categoria* na página do evento). Inscrição cancelada não conta: o evento volta a aparecer como disponível.
 
 ## Inscrições e área do atleta
@@ -187,10 +190,11 @@ Há dois caminhos, ambos só para **administradores**:
 
 O CSV tem uma linha por inscrição e uma coluna por pergunta:
 
-- Traz protocolo, situação, data de envio, versão do formulário, nome, e-mail, CPF, nascimento,
-  telefone, cidade/UF, idade, **categoria de peso**, responsável (quando menor) e consentimentos
-  aceitos, além de **todas as respostas** — inclusive as de versões anteriores do formulário
-  (entram no fim, com o rótulo congelado no snapshot).
+- Traz protocolo, situação, **tipo de inscrição** (*Titular* ou *Dependente*), data de envio,
+  versão do formulário, **inscrito** (quem compete), **conta responsável**, e-mail, CPF, nascimento,
+  telefone, cidade/UF, idade, **categoria de peso**, responsável legal (quando menor) e
+  consentimentos aceitos, além de **todas as respostas** — inclusive as de versões anteriores do
+  formulário (entram no fim, com o rótulo congelado no snapshot).
 - Abre direto no Excel em português: UTF-8 com BOM, separador `;` e valores entre aspas.
 - A exportação é registrada na trilha de auditoria (`audit="acesso_dado_pessoal"`); dados
   marcados como sensíveis são decifrados apenas nesse arquivo.
@@ -247,6 +251,189 @@ clica em **Enviar inscrição**, no último passo:
   escolhidos, e publicar o formulário valida isso.
 - Com o modal configurado, nada é gravado antes do clique em **Confirmar e enviar**. Sem
   arquivo e sem texto, o envio continua direto, como antes.
+
+## Filiação
+
+Módulo em *Filiação* no painel. A conta do site (`atletas`) continua sendo o acesso; o
+registro esportivo é `pessoas`, e a filiação anual é uma linha em `filiacoes`.
+
+### Coleções e configuração
+
+| Peça | Para que serve |
+|---|---|
+| **Pessoas** | Registro canônico de atletas, treinadores e árbitros. Pode existir sem conta (árbitro cadastrado pela secretaria) e aponta para a conta e/ou o dependente. CPF cifrado + índice cego único; admin/secretaria veem o CPF no formulário (leitura auditada), as listas usam a máscara. |
+| **Clubes** | Entidade legal (CNPJ, responsável, CTs). O clube não tem conta no site. |
+| **Filiações** | Registro anual por dono/tipo/temporada. Guarda categoria, valor total (acompanha a soma das parcelas), quantidade de parcelas, pagamento (calculado pelas parcelas), validade, número, comprovante, consentimentos e histórico. |
+| **Arquivos de filiação** | Upload privado (comprovante de cada parcela enviado pela área e documentos anexados por admin/secretaria). O campo **Parcela** aponta a parcela (1–3). Volume `uploads-filiacao`. |
+| **Parcelas de filiação** | Cobrança parcela a parcela: número (1–3), valor, vencimento, status (pendente/paga), comprovante, Pix, pago em/por, observações e situação calculada (paga, pendente ou vencida). A secretaria controla; a criação/exclusão de linhas é admin. A filiação só pode ficar Ativa quando todas estiverem pagas. |
+| **Valores de filiação** | Tabela por temporada/tipo/categoria, incluindo **Atleta Social**. O valor é copiado para a filiação no pedido; alterar a tabela não mexe em quem já pediu. |
+| **Configurações de filiação** | Temporada, abrir/fechar solicitações, publicar a tabela no site, chave/titular/nome/cidade do Pix e textos da área. |
+
+A **temporada de 2027** já está na tabela: Sub-13/Sub-15 R$ 100; Sub-17/Sub-20/Adulto/Master
+R$ 200; treinador R$ 150; clube R$ 300; árbitro sem custo; **Atleta Social R$ 0,00** (gratuito,
+editável). Sub-23 e Sênior são cobrados como **Adulto** (a idade de referência é 31/12 da
+temporada, como nas competições; Master a partir dos 35). O padrão é **tabela não publicada** e
+**solicitações fechadas** — a federação liga os interruptores quando for abrir.
+
+**Atleta Social** é uma modalidade própria (`tipo: atleta-social`), com linha própria na tabela
+de valores. A migração cria a linha com **R$ 0,00**; a secretaria pode definir outro valor em
+*Filiação › Valores de filiação* (tarifa reduzida ou gratuita). A modalidade é escolhida no
+formulário e passa pela aprovação da secretaria. Atleta regular e Atleta Social são
+**excludentes na mesma temporada**: quem tem uma não pode abrir a outra. Atleta Social **não
+parcela** (se a tarifa for maior que zero, é paga à vista em uma única linha de pagamento).
+O perfil editorial em `/filiacao` é opcional: o seed já traz "Atleta Social" em bases novas;
+numa base existente, adicione o perfil em *Filiação › Filiação* se quiser anunciá-lo.
+
+### Quem pode fazer o quê
+
+| Papel | Filiação | Restante do painel |
+|---|---|---|
+| **Administrador** | tudo | tudo, inclusive usuários e conteúdo |
+| **Secretaria** | cria/edita Pessoas, Clubes, Filiações, Valores e Configurações de filiação; edita as Parcelas de filiação (status, vencimento, valor, comprovante, observações); anexa documentos; aprova e marca pagamento | vê **Cadastros e Inscrições** (Contas de atleta, cadastros pendentes, Dependentes, Formulários de inscrição, Inscrições e Arquivos de inscrição), conteúdo e globais — somente leitura; só vê o próprio usuário; pode enviar imagens (logo de clube); não cria/edita conteúdo nem configurações do site |
+| **Editor de conteúdo** | sem acesso | cria/edita conteúdo; só vê o próprio usuário (não a equipe) |
+
+A secretaria é o papel operacional da filiação. O grupo **Filiação** fica disponível para
+`admin` e `secretaria`; o editor de conteúdo não entra nele. Para criar um usuário da
+secretaria, o administrador escolhe **Perfil > Secretaria (filiação)** em **Usuários do
+painel**. Quem já estava logado precisa entrar de novo para o novo perfil valer no token.
+
+**Parcelas de filiação** é a tela de controle do pagamento parcelado. A secretaria edita cada
+parcela (status, vencimento, valor, comprovante, observações) e vê o QR/valor/Pix e quem
+confirmou. A criação e a exclusão de linhas ficam com o admin; a quantidade inicial (1x/2x/3x) é
+escolhida pelo filiado e a geração é automática. A lista tem busca por rótulo e filtros por
+coluna (status, vencimento etc.).
+
+![Painel da secretaria](.docs/e2e-secretaria-admin.png)
+
+O campo CPF de **Pessoas** fica editável e é exibido decifrado para admin/secretaria (a leitura
+é auditada); as listas continuam usando a máscara. No restante do painel a secretaria é
+somente-leitura: ela vê toda a área de **Inscrições** e o atalho **Cadastros aguardando
+ativação**, mas não cria nem edita contas, dependentes, formulários, inscrições ou arquivos de
+inscrição.
+
+### Fluxo do site
+
+1. A pessoa cria a conta em `/area/criar-conta` (atletas, treinadores e responsáveis legais) ou
+   entra em `/area/entrar`.
+2. Em `/area/filiacao`, o titular vê a própria situação e a dos dependentes. Pode solicitar
+   filiação de **atleta**, **atleta social**, **treinador** ou **árbitro**; a categoria de idade
+   e o valor são calculados no servidor.
+3. A solicitação nasce como *Solicitada*. O formulário oferece **1x, 2x ou 3x** para atleta
+   regular e treinador; as parcelas ganham vencimentos mensais e cada uma tem seu **QR Pix**
+   (Copia e Cola no próprio BR Code, sem gateway). Atleta Social e clube pagam à vista; árbitro
+   é isento. O filiado envia um **comprovante por parcela** (PDF/JPG/PNG).
+4. A secretaria confere cada parcela na tela **Parcelas de filiação** e marca como **Paga**. O
+   pagamento da filiação só fica **Pago** quando a última parcela é marcada; o status **Ativa**
+   só é aceito nesse momento (ou quando isento), e o número
+   `FELPMA-{temporada}-{ATL|SOC|TEC|ARB|CLB}-{id}` é gerado ali. Se uma parcela de uma filiação
+   ativa for reaberta, a filiação volta para **Em análise** e o pagamento para pendente.
+5. A federação recebe um e-mail operacional (best-effort) a cada nova solicitação e a cada
+   comprovante (com a parcela). A caixa é definida por `EMAIL_FEDERACAO`; em dev o adaptador
+   simulado imprime o envio no terminal.
+
+![Formulário de solicitação de filiação 2027, com as opções de 1x, 2x e 3x](.docs/e2e-filiacao-solicitar.png)
+
+**Parcelamento:** só **Atleta (regular)** e **Treinador** parcelam, em **1x, 2x ou 3x**. A 1ª
+parcela vence no dia da solicitação e as demais são mensais; o formulário mostra valores e
+vencimentos de cada opção. A divisão é em centavos (ex.: R$ 200,00 em 3x = 66,67 + 66,67 +
+66,66). Cada parcela tem seu próprio Pix (txid ...P1, ...P2, ...P3) e o comprovante é enviado
+por parcela. A secretaria controla status (pendente/paga), vencimento, valor, comprovante,
+observações, quem confirmou e quando; a situação **Vencida** é calculada pelo vencimento. O
+valor total da filiação acompanha a soma das parcelas editadas pela secretaria.
+**Atleta Social, clube e árbitro não parcelam** (clube e Atleta Social pagam à vista em uma
+única linha; árbitro é isento). A filiação só fica **Ativa** quando todas as parcelas estão
+pagas.
+
+![Parcelas de filiação — controle da secretaria](.docs/e2e-secretaria-parcelas.png)
+
+![Edição de uma parcela — status, vencimento, valor, comprovante e observações](.docs/e2e-secretaria-parcela.png)
+
+**Menores:** o responsável cadastra o menor em `/area/dependentes` com o CPF e usa **Filiar
+este menor** (Atleta) ou **Filiar este menor como atleta social**. A modalidade social também
+passa pela aprovação da secretaria. A conta é do responsável; o dono da filiação é a pessoa do
+dependente. O menor não tem login e a conta de menor não consegue se auto-filiar. Sem CPF, o
+dependente ainda pode ser inscrito em eventos, mas não filiado.
+
+**Clubes:** o clube e a filiação de clube são cadastrados só pela secretaria. O clube não
+parcela; o pagamento é uma única linha em **Parcelas de filiação**. O QR Pix do clube aparece no
+próprio registro de filiação, no painel. O site não oferece cadastro de clube; o perfil
+"Clube / CT" em `/filiacao` leva ao contato.
+
+**Árbitros:** podem ser cadastrados pelo site (com conta) ou pela secretaria (pessoa sem conta).
+O registro é sempre `pagamento: isento`, `valor: 0`, sem QR Pix.
+
+**Numeração e duplicidade:** a combinação `(pessoa|clube, tipo, temporada)` é única pela chave
+`chave` (índice único). Atleta regular e Atleta Social também são **excludentes na mesma
+temporada** (não se pode ter as duas). A situação *Vencida* é calculada pela data de validade,
+não digitada. *Suspensa*, *Cancelada* e *Rejeitada* são status administrativos. Uma solicitação
+rejeitada ou cancelada na mesma temporada não pode ser recriada pelo site; a federação reabre
+pelo painel.
+
+### Operação e verificação
+
+- Migration: `src/migrations/20261218_030313_filiacao.ts` (inclui as tabelas novas, as colunas
+  em `atletas`/`dependentes`/`centros` e os nove valores iniciais de 2027). Rode `pnpm migrate`
+  no ambiente migrado.
+- Migration: `src/migrations/20261229_215518_secretaria.ts` (adiciona `secretaria` ao enum de
+  perfis e torna `pessoas.cpf` NOT NULL — CPF obrigatório no cadastro de pessoa). Rode
+  `pnpm migrate` no ambiente migrado.
+- Migration: `src/migrations/20261230_125816_parcelamento.ts` — cria `parcelas_filiacao`,
+  adiciona `filiacoes.quantidade_parcelas` e `arquivos_filiacao.parcela` e inclui o valor
+  `atleta-social` nos enums de tipo de filiação, valores e perfis.
+- Migration: `src/migrations/20261230_125922_atleta_social_valor.ts` — dados: cria a linha de
+  **Atleta Social** (R$ 0,00, editável) para as temporadas já cadastradas e converte as
+  filiações pagas antigas em uma parcela única (1x legado). Rode depois da migração de
+  esquema.
+- `pnpm verificar:filiacao` — API local (55 verificações): tabela, categoria, criação de pessoa,
+  número, duplicidade, isolamento entre contas, menor pelo responsável, árbitro sem conta,
+  clube, Atleta Social, parcelamento em 3x, divisão em centavos, Pix por parcela, bloqueio de
+  ativação com parcela em aberto, pagamento só na última parcela, reabertura, valor total
+  acompanhando as parcelas, troca da chave Pix regenerando as parcelas e acesso REST.
+  Apaga os dados de teste no fim.
+- `pnpm e2e:filiacao` — navegador (Playwright, 28 verificações): login, área, Atleta Social sem
+  parcelamento, solicitação de atleta em 3x, QR por parcela, comprovante e download
+  autenticado, progresso das parcelas, menor, treinador com parcelamento, árbitro e tabela
+  pública. Precisa do site rodando em `NEXT_PUBLIC_SERVER_URL` e de
+  `pnpm exec playwright install chromium`. Também apaga os dados de teste e restaura a
+  configuração.
+- `pnpm verificar:permissoes` — API local (54 verificações): secretaria x editor x admin em
+  pessoas, clubes, filiações, valores, configurações, conteúdo, cadastros, inscrições, usuários
+  e **Parcelas de filiação**. Confere que a secretaria lê/confirma parcelas, que o editor não
+  acessa, que a secretaria vê Cadastros e Inscrições mas não cria/edita, que o CPF aparece
+  decifrado para ela, que não promove a si mesma e que só vê o próprio usuário. Apaga os dados
+  de teste no fim.
+- `pnpm e2e:secretaria` — navegador (Playwright, 21 verificações): login no `/admin`, grupo
+  Filiação com criação, **lista de Parcelas de filiação com as três parcelas e formulário de
+  edição da parcela (status, vencimento, valor, comprovante, observações)**, formulário de
+  Pessoa com CPF editável e decifrado, conteúdo somente leitura, Cadastros e Inscrições somente
+  leitura, atalho de cadastros pendentes, Configurações de filiação editáveis, Configurações do
+  site somente leitura e lista de usuários só com a própria secretaria. Precisa do site rodando
+  e do Chromium instalado.
+- O volume `uploads-filiacao` foi adicionado ao `docker-compose.yml` e ao backup de produção.
+  Sem ele, os comprovantes enviados pela área se perdem no deploy.
+
+### O que ainda fica para depois
+
+- Exclusão de conta com filiação ativa: o fluxo de exclusão da área ainda não verifica
+  `filiacoes`. A conta sai, mas o registro em `pessoas`/`filiacoes` permanece (o histórico
+  fica com a federação). O jurídico precisa decidir se a exclusão é bloqueada ou se a
+  filiação é encerrada antes.
+- Checklist de documentos: admin/secretaria já anexam documentos em **Arquivos de filiação**
+  (atestado, CREF, certificado de arbitragem, estatuto etc.), mas a área do filiado envia o
+  comprovante de cada parcela e não há exigência/aprovação por documento.
+- Comprovação de Atleta Social: a modalidade é escolhida pelo filiado no formulário e a
+  secretaria aprova/rejeita manualmente; não há upload de comprovação de condição social nem
+  fluxo de aprovação próprio.
+- Baixa automática de parcelas: a secretaria marca cada parcela como paga manualmente (não há
+  leitura automática de extrato/Pix); se a federação quiser conciliação automática, precisa de
+  um gateway ou integração bancária.
+- Backfill em lote das contas/dependentes antigos para `pessoas`: a criação é sob demanda (a
+  primeira solicitação/visita à filiação cria a pessoa). O histórico antigo não é migrado.
+- Numeração sequencial por tipo/temporada: o número atual usa o `id` interno (estável e sem
+  corrida). Se a federação quiser 1, 2, 3… por tipo, troca-se a função em
+  `src/lib/filiacao/numero.ts`.
+- O texto do consentimento está versionado em `src/lib/filiacao/consentimento.ts`; uma revisão
+  jurídica deve atualizar texto e versão juntos.
 
 ## Resultados
 
@@ -388,11 +575,16 @@ Sem `LGPD_CHAVE_CAMPOS`, o app falha ao gravar dado pessoal em produção (de pr
 
 ```bash
 pnpm verificar:inscricoes
+pnpm verificar:dependentes
 ```
 
-Cria evento/formulário de teste, confere a cifra do CPF, a retenção e o isolamento de acesso
-(token de atleta não cria competição, não lista usuários do painel etc.). Precisa do site
-rodando.
+`verificar:inscricoes` cria evento/formulário de teste, confere a cifra do CPF, a retenção e o
+isolamento de acesso (token de atleta não cria competição, não lista usuários do painel etc.).
+Precisa do site rodando.
+
+`verificar:dependentes` usa a API local (não precisa do site) e confere o modelo de terceiros:
+cadastro de menor, recusa de adulto, isolamento entre contas, nome/idade congelados na inscrição,
+consulta por pessoa, CSV e bloqueio de exclusão de dependente com histórico.
 
 ## Estrutura do código
 
@@ -400,10 +592,11 @@ rodando.
 src/
   app/(frontend)/     páginas públicas
   app/(payload)/      painel e API do Payload (gerado; não editar)
-  collections/        coleções do CMS (notícias, competições, resultados…)
-  globals/            páginas fixas (home, filiação, federação, configurações)
-  components/         componentes do site (cabeçalho, cartões, mapa…)
+  collections/        coleções do CMS (notícias, competições, resultados, filiação…)
+  globals/            páginas fixas (home, filiação, federação, configurações) + ConfigFiliacao
+  components/         componentes do site (cabeçalho, cartões, mapa, QR Pix…)
   lib/                consultas, formatação de datas, constantes
+  lib/filiacao/       regras da filiação: categoria, Pix, número, pessoas, consultas
   migrations/         migrations do banco (produção)
   seed/               conteúdo de exemplo
 ```
@@ -588,4 +781,8 @@ falha de envio com rate-limit de 5 minutos.
 | `pnpm migrate` | Aplica migrations pendentes manualmente |
 | `pnpm generate:types` | Atualiza `src/payload-types.ts` |
 | `pnpm testar:importacao <arquivo>` | Lê uma súmula (PDF/XLSX/CSV) e mostra as linhas e avisos, sem gravar |
+| `pnpm verificar:filiacao` | Verifica o módulo de filiação pela API local (apaga os dados de teste) |
+| `pnpm e2e:filiacao` | Fluxo de filiação no navegador (precisa do site rodando) |
+| `pnpm verificar:permissoes` | Matriz de permissões admin x editor x secretaria (apaga os dados de teste) |
+| `pnpm e2e:secretaria` | Painel com usuário secretaria no navegador (precisa do site rodando) |
 | `pnpm lint` / `pnpm typecheck` | Verificações de código |

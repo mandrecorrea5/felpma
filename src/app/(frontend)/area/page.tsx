@@ -12,7 +12,12 @@ import {
   estaPendenteDeComprovante,
   eventoDaInscricao,
 } from '@/lib/inscricoes/comprovante'
-import { painelDoAtleta } from '@/lib/inscricoes/consultas'
+import { chavePessoaEvento, painelDoAtleta } from '@/lib/inscricoes/consultas'
+import { dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
+import { filiacoesDaConta, getConfigFiliacao, pessoasFiliaveisDaConta } from '@/lib/filiacao/consultas'
+import { rotuloPagamentoFiliacao, rotuloTipoFiliacao } from '@/lib/filiacao/constantes'
+import { rotuloSituacao, situacaoDaFiliacao, tomSituacao } from '@/lib/filiacao/estado'
+import { idDoRelacionamento } from '@/lib/filiacao/pessoas'
 import { sairAction } from './actions'
 
 export const metadata: Metadata = { title: 'Área do atleta' }
@@ -35,7 +40,7 @@ export default async function AreaPage({ searchParams }: Props) {
   const atleta = await exigirAtleta(
     retomar ? `/area?retomar=${encodeURIComponent(retomar)}` : '/area',
   )
-  const painel = await painelDoAtleta(atleta.id)
+  const painel = await painelDoAtleta(atleta)
   const comprovantes = await comprovantesDoAtleta(atleta.id)
   const comprovantesDoEvento = (inscricao: (typeof painel.inscricoes)[number]) =>
     comprovantes.get(String(eventoDaInscricao(inscricao) ?? ''))
@@ -43,6 +48,22 @@ export default async function AreaPage({ searchParams }: Props) {
     typeof inscricao.evento === 'object' ? inscricao.evento : undefined
   const pendentes = painel.inscricoes.filter((inscricao) =>
     estaPendenteDeComprovante(inscricao, comprovantesDoEvento(inscricao), eventoDa(inscricao)),
+  )
+
+  // Filiação: o titular e os dependentes compartilham a mesma área. A seção
+  // mostra o resumo do titular; o detalhe fica em /area/filiacao.
+  const configFiliacao = await getConfigFiliacao()
+  const pessoasFiliacao = await pessoasFiliaveisDaConta(atleta)
+  const filiacoes = await filiacoesDaConta(atleta)
+  const pessoaTitular = pessoasFiliacao[0]
+  const minhasFiliacoes = pessoaTitular?.pessoaId
+    ? filiacoes.filter(
+        (filiacao) => idDoRelacionamento(filiacao.pessoa) === pessoaTitular.pessoaId,
+      )
+    : []
+  const filiacoesDependentes = Math.max(0, filiacoes.length - minhasFiliacoes.length)
+  const temFiliacaoAtiva = minhasFiliacoes.some(
+    (filiacao) => situacaoDaFiliacao(filiacao) === 'ativa',
   )
 
   // Quem clicou em "Preencher" antes de entrar volta para cá: o formulário que
@@ -67,7 +88,13 @@ export default async function AreaPage({ searchParams }: Props) {
       ? inscricaoRetomar.evento
       : null
   const podeAdicionarCategoriaRetomar = Boolean(
-    eventoRetomar && painel.porEvento.get(String(eventoRetomar.id))?.estado.podeInscrever,
+    eventoRetomar &&
+      painel.porPessoaEvento.get(
+        chavePessoaEvento(
+          eventoRetomar.id,
+          inscricaoRetomar ? dependenteIdDaInscricao(inscricaoRetomar) : null,
+        ),
+      )?.estado.podeInscrever,
   )
 
   return (
@@ -79,11 +106,23 @@ export default async function AreaPage({ searchParams }: Props) {
       >
         <div className="comp-card__tags">
           <span className="tag">
-            {disponiveis.length} {disponiveis.length === 1 ? 'disponível' : 'disponíveis'}
+            {disponiveis.length}{' '}
+            {disponiveis.length === 1 ? 'inscrição disponível' : 'inscrições disponíveis'}
           </span>
           <span className="tag">
-            {painel.inscricoes.length} preenchido{painel.inscricoes.length === 1 ? '' : 's'}
+            {painel.inscricoes.length} preenchida{painel.inscricoes.length === 1 ? '' : 's'}
           </span>
+          {painel.dependentes.length > 0 ? (
+            <span className="tag tag--cinza">
+              {painel.dependentes.length}{' '}
+              {painel.dependentes.length === 1 ? 'dependente' : 'dependentes'}
+            </span>
+          ) : null}
+          {temFiliacaoAtiva ? (
+            <span className="tag">Filiação ativa</span>
+          ) : minhasFiliacoes.length > 0 ? (
+            <span className="tag tag--cinza">Filiação em andamento</span>
+          ) : null}
           {pendentes.length > 0 ? (
             <span className="tag tag--vermelho">
               {pendentes.length} com comprovante pendente
@@ -116,9 +155,11 @@ export default async function AreaPage({ searchParams }: Props) {
               {pendentes.map((inscricao) => {
                 const evento =
                   typeof inscricao.evento === 'object' ? inscricao.evento : null
+                const para = nomeDoInscrito(inscricao)
                 return (
                   <li key={inscricao.id}>
-                    {evento?.nome ?? 'Evento'} · {inscricao.protocolo} —{' '}
+                    {evento?.nome ?? 'Evento'} · {inscricao.protocolo}
+                    {dependenteIdDaInscricao(inscricao) != null ? ` · ${para}` : ''} —{' '}
                     <Link href={`/area/comprovantes?inscricao=${inscricao.protocolo}`}>
                       enviar comprovante
                     </Link>
@@ -165,6 +206,93 @@ export default async function AreaPage({ searchParams }: Props) {
           </div>
         ) : null}
 
+        <section aria-labelledby="minha-filiacao">
+          <h2 id="minha-filiacao" className="eyebrow">
+            Minha filiação
+          </h2>
+          <div className="card card--pad" style={{ marginTop: 12 }}>
+            {minhasFiliacoes.length > 0 ? (
+              <>
+                <div style={{ display: 'grid', gap: 12 }}>
+                  {minhasFiliacoes.slice(0, 2).map((filiacao) => {
+                    const situacao = situacaoDaFiliacao(filiacao)
+                    const valor = Number(filiacao.valor ?? 0)
+                    return (
+                      <div
+                        key={filiacao.id}
+                        style={{
+                          alignItems: 'baseline',
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: 10,
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <div>
+                          <strong>
+                            {rotuloTipoFiliacao(filiacao.tipo)} · {filiacao.temporada}
+                          </strong>
+                          <div className="muted" style={{ fontSize: 14 }}>
+                            {filiacao.numeroRegistro
+                              ? `Registro ${filiacao.numeroRegistro} · `
+                              : ''}
+                            válida até {dataCurta(filiacao.validaAte)}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                          <span className={`status ${tomSituacao(situacao)}`}>
+                            {rotuloSituacao(situacao)}
+                          </span>
+                          <span className="tag tag--cinza">
+                            {valor > 0 ? rotuloPagamentoFiliacao(filiacao.pagamento) : 'Sem custo'}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                {minhasFiliacoes.length > 2 ? (
+                  <p className="muted" style={{ fontSize: 14, margin: '10px 0 0' }}>
+                    + {minhasFiliacoes.length - 2} outra(s) filiação(ões) no histórico.
+                  </p>
+                ) : null}
+                {filiacoesDependentes > 0 ? (
+                  <p className="muted" style={{ fontSize: 14, margin: '10px 0 0' }}>
+                    Você também acompanha {filiacoesDependentes} filiação(ões) de dependente(s).
+                  </p>
+                ) : null}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+                  <Link href="/area/filiacao" className="btn btn--sm btn--azul">
+                    Ver filiação
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <p style={{ margin: 0 }}>
+                  Você ainda não tem filiação registrada. A filiação é o registro anual que permite
+                  competir em eventos oficiais e ser convocado.
+                </p>
+                {filiacoesDependentes > 0 ? (
+                  <p className="muted" style={{ fontSize: 14, margin: '8px 0 0' }}>
+                    Você também acompanha {filiacoesDependentes} filiação(ões) de dependente(s).
+                  </p>
+                ) : null}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+                  <Link href="/area/filiacao" className="btn btn--sm btn--azul">
+                    {configFiliacao.filiacaoAberta ? 'Solicitar filiação' : 'Ver filiação'}
+                  </Link>
+                </div>
+                {!configFiliacao.filiacaoAberta ? (
+                  <p className="muted" style={{ fontSize: 14, margin: '10px 0 0' }}>
+                    As solicitações de {configFiliacao.temporadaAtual} ainda não estão abertas.
+                  </p>
+                ) : null}
+              </>
+            )}
+          </div>
+        </section>
+
         <section aria-labelledby="formularios-disponiveis">
           <h2 id="formularios-disponiveis" className="eyebrow">
             Formulários disponíveis
@@ -191,7 +319,11 @@ export default async function AreaPage({ searchParams }: Props) {
           ) : (
             <div className="form-grid">
               {disponiveis.map((item) => (
-                <FormularioCard key={item.formularioId} item={item} destaque={item === destaque} />
+                <FormularioCard
+                  key={`${item.formularioId}-${item.pessoa.dependenteId ?? 'conta'}`}
+                  item={item}
+                  destaque={item === destaque}
+                />
               ))}
             </div>
           )}
@@ -201,9 +333,13 @@ export default async function AreaPage({ searchParams }: Props) {
               <h3 className="card__titulo">Abrem em breve</h3>
               <div className="em-breve-lista">
                 {painel.emBreve.map((item) => (
-                  <div key={item.formularioId} className="em-breve-lista__item">
+                  <div
+                    key={`${item.formularioId}-${item.pessoa.dependenteId ?? 'conta'}`}
+                    className="em-breve-lista__item"
+                  >
                     <strong>{item.evento.nome}</strong>
                     <span className="muted" style={{ fontSize: 14 }}>
+                      {item.pessoa.ehDependente ? `Para: ${item.pessoa.nome} · ` : ''}
                       {item.estado.detalhe}
                     </span>
                     {item.evento.slug ? (
@@ -242,11 +378,15 @@ export default async function AreaPage({ searchParams }: Props) {
                   comprovantesDoEvento(i),
                   evento ?? undefined,
                 )
-                // O formulário do evento ainda aceita outra inscrição deste atleta?
+                const dependenteId = dependenteIdDaInscricao(i)
+                const para = nomeDoInscrito(i)
+                // O formulário do evento ainda aceita outra inscrição desta pessoa?
                 const podeAdicionar = Boolean(
                   evento &&
                     i.status !== 'cancelada' &&
-                    painel.porEvento.get(String(evento.id))?.estado.podeInscrever,
+                    painel.porPessoaEvento.get(
+                      chavePessoaEvento(evento.id, dependenteId),
+                    )?.estado.podeInscrever,
                 )
                 return (
                   <div key={i.id} className="inscricao-lista__item">
@@ -269,6 +409,11 @@ export default async function AreaPage({ searchParams }: Props) {
                         </div>
                       ) : null}
                     </div>
+                    {dependenteId != null ? (
+                      <span className="tag tag--cinza" data-ndovu-mask>
+                        Para: {para}
+                      </span>
+                    ) : null}
                     {categoriaPeso ? (
                       <span className="tag tag--cinza">Categoria de peso: {categoriaPeso}</span>
                     ) : null}
@@ -308,7 +453,7 @@ export default async function AreaPage({ searchParams }: Props) {
                     </Link>
                     {podeAdicionar && evento ? (
                       <Link
-                        href={`/inscricoes/${evento.slug}/formulario`}
+                        href={`/inscricoes/${evento.slug}/formulario${dependenteId != null ? `?para=${dependenteId}` : ''}`}
                         className="btn btn--sm btn--azul"
                       >
                         Adicionar categoria
@@ -326,6 +471,14 @@ export default async function AreaPage({ searchParams }: Props) {
             Conta
           </h2>
           <div className="tiles">
+            <Link href="/area/filiacao" className="tile">
+              <span className="tile__titulo">Filiação</span>
+              <span className="muted">Registro anual e anuidade</span>
+            </Link>
+            <Link href="/area/dependentes" className="tile">
+              <span className="tile__titulo">Dependentes</span>
+              <span className="muted">Menores sob sua responsabilidade</span>
+            </Link>
             <Link href="/area/comprovantes" className="tile">
               <span className="tile__titulo">Comprovantes</span>
               <span className="muted">Enviar pagamento</span>

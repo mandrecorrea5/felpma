@@ -40,6 +40,12 @@ export type ArgsComprovanteInscricao = {
   atleta: Pick<Atleta, 'email' | 'nome'>
   config: ConfiguracoesSite | null
   evento: EventoDoComprovante
+  /** Quem compete, quando não é o titular da conta. */
+  inscrito?: null | {
+    dataNascimento?: null | string
+    dependente: boolean
+    nome: string
+  }
   inscricao: InscricaoDoComprovante
   /** Snapshot de respostas; dado marcado como sensível sai como "informação protegida". */
   respostas: RespostaSnapshot[]
@@ -72,6 +78,8 @@ export async function gerarComprovanteInscricao(
   args: ArgsComprovanteInscricao,
 ): Promise<Buffer> {
   const { atleta, config, evento, inscricao, respostas } = args
+  const inscrito = args.inscrito ?? null
+  const nomeInscrito = inscrito?.nome?.trim() || atleta.nome
 
   const logo = await logoEmPng(config)
   const sigla = config?.sigla?.trim() || 'FELPMA'
@@ -289,7 +297,10 @@ export async function gerarComprovanteInscricao(
   }
 
   const linhas: [string, string][] = [
-    ['Atleta', atleta.nome],
+    ['Atleta', nomeInscrito],
+    ...(inscrito?.dependente
+      ? ([['Responsável', atleta.nome]] as [string, string][])
+      : []),
     ['E-mail', atleta.email],
     ['Data do evento', quando || 'A definir'],
     ...(local ? ([['Local', local]] as [string, string][]) : []),
@@ -319,7 +330,7 @@ export async function gerarComprovanteInscricao(
   const aviso = inscricao.comprovanteDispensado
     ? 'Este documento comprova a inscrição no evento. O comprovante de pagamento desta inscrição foi dispensado pela federação — não é preciso enviar nada.'
     : cobraTaxa
-      ? 'Este documento comprova a inscrição no evento e não substitui o comprovante de pagamento da taxa — o pagamento é de responsabilidade do atleta, que envia o comprovante pela área do atleta (Comprovantes).'
+      ? 'Este documento comprova a inscrição no evento e não substitui o comprovante de pagamento da taxa — o pagamento é de responsabilidade do responsável pela inscrição, que envia o comprovante pela área do atleta (Comprovantes).'
       : 'Este documento comprova a inscrição no evento. Esta competição não tem taxa de inscrição, então não é preciso enviar comprovante de pagamento.'
 
   const larguraAviso = LARGURA - 32

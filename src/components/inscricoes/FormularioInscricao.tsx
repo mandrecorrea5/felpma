@@ -48,6 +48,15 @@ type Props = {
     menor: boolean
     nascimento: string
     nome: string
+    /** A inscrição é para um dependente menor, não para o titular da conta. */
+    dependente?: boolean
+    /** Nome da conta que está enviando (exibição, mesmo quando é de menor). */
+    contaNome?: string
+    /** Dados do responsável adulto, quando a conta pode pré-preenchê-los. */
+    responsavelNome?: string
+    responsavelTelefone?: string
+    responsavelCpfMascara?: string
+    responsavelParentesco?: string
   }
   aviso: ReactNode
   /**
@@ -79,7 +88,9 @@ type Props = {
   permiteMultiplasIdades?: boolean
   /** Quantas categorias de idade ainda cabem nas inscrições do atleta. */
   maximoCategorias?: null | number
-  /** Respostas já preenchidas com os dados da conta do atleta. */
+  /** Dependente inscrito; vazio quando a inscrição é do titular da conta. */
+  dependenteId?: null | number
+  /** Respostas já preenchidas com os dados de quem está sendo inscrito. */
   respostasIniciais?: Respostas
   /**
    * Peso já usado pelo atleta em outra inscrição deste evento. Quando existe,
@@ -103,6 +114,7 @@ export function FormularioInscricao({
   camposBloqueados = [],
   categoriasUsadas = [],
   confirmacao,
+  dependenteId = null,
   evento,
   formulario,
   maximoCategorias = null,
@@ -115,11 +127,16 @@ export function FormularioInscricao({
   const [respostas, setRespostas] = useState<Respostas>(() => respostasIniciais)
   const [aceites, setAceites] = useState<Record<string, boolean>>({})
   const [responsavel, setResponsavel] = useState({
-    nome: '',
-    parentesco: '',
-    telefone: '',
+    nome: atleta.dependente ? (atleta.responsavelNome ?? '') : '',
+    parentesco: atleta.dependente ? (atleta.responsavelParentesco ?? '') : '',
+    telefone: atleta.dependente ? (atleta.responsavelTelefone ?? '') : '',
     cpf: '',
   })
+  // O CPF do responsável nunca é enviado ao navegador: quando a conta é adulta,
+  // o servidor usa o CPF do próprio cadastro. O checkbox só diz "use o da conta".
+  const [usarCpfDaConta, setUsarCpfDaConta] = useState(
+    Boolean(atleta.dependente && atleta.responsavelCpfMascara),
+  )
   const [arquivos, setArquivos] = useState<Record<string, File>>({})
   const [modalAberto, setModalAberto] = useState(false)
   const [erros, setErros] = useState<Array<{ campo: string; mensagem: string }>>([])
@@ -321,7 +338,7 @@ export function FormularioInscricao({
         novos.push({ campo: 'responsavelNome', mensagem: 'Informe o nome do responsável.' })
       if (!responsavel.parentesco.trim())
         novos.push({ campo: 'responsavelParentesco', mensagem: 'Informe o parentesco.' })
-      if (responsavel.cpf.replace(/\D/g, '').length !== 11)
+      if (!usarCpfDaConta && responsavel.cpf.replace(/\D/g, '').length !== 11)
         novos.push({ campo: 'responsavelCpf', mensagem: 'Informe o CPF do responsável.' })
     }
 
@@ -404,12 +421,18 @@ export function FormularioInscricao({
         por estado (responsável) precisam ir em input oculto, senão o FormData
         chega vazio no servidor.
       */}
+      <input type="hidden" name="para" value={dependenteId ?? ''} />
       {atleta.menor ? (
         <>
           <input type="hidden" name="responsavelNome" value={responsavel.nome} />
           <input type="hidden" name="responsavelParentesco" value={responsavel.parentesco} />
           <input type="hidden" name="responsavelCpf" value={responsavel.cpf} />
           <input type="hidden" name="responsavelTelefone" value={responsavel.telefone} />
+          <input
+            type="hidden"
+            name="usarCpfConta"
+            value={usarCpfDaConta ? 'on' : ''}
+          />
         </>
       ) : null}
 
@@ -435,22 +458,40 @@ export function FormularioInscricao({
             <ul className="info-list">
               <li>
                 <div>
-                  <small>Nome</small>
-                  {atleta.nome}
+                  <small>{atleta.dependente ? 'Nome do menor' : 'Nome'}</small>
+                  <span data-ndovu-mask>{atleta.nome}</span>
                 </div>
               </li>
-              <li>
-                <div>
-                  <small>E-mail</small>
-                  {atleta.email}
-                </div>
-              </li>
-              <li>
-                <div>
-                  <small>CPF</small>
-                  {atleta.cpfMascara}
-                </div>
-              </li>
+              {atleta.dependente ? (
+                <li>
+                  <div>
+                    <small>Conta</small>
+                    <span data-ndovu-mask>{atleta.contaNome || atleta.responsavelNome || 'Titular da conta'}</span>
+                  </div>
+                </li>
+              ) : (
+                <li>
+                  <div>
+                    <small>E-mail</small>
+                    <span data-ndovu-mask>{atleta.email}</span>
+                  </div>
+                </li>
+              )}
+              {!atleta.dependente ? (
+                <li>
+                  <div>
+                    <small>CPF</small>
+                    {atleta.cpfMascara}
+                  </div>
+                </li>
+              ) : (
+                <li>
+                  <div>
+                    <small>Contato da conta</small>
+                    <span data-ndovu-mask>{atleta.email}</span>
+                  </div>
+                </li>
+              )}
               <li>
                 <div>
                   <small>Nascimento</small>
@@ -459,9 +500,19 @@ export function FormularioInscricao({
               </li>
             </ul>
             <p className="muted" style={{ fontSize: 14, marginTop: 12 }}>
-              Estes dados vêm da sua conta e não podem ser alterados na inscrição. Dados
-              incorretos? Atualize em <a href="/area/meus-dados">Meus dados</a> — o CPF exige
-              atendimento da federação.
+              {atleta.dependente ? (
+                <>
+                  Esta inscrição é para um menor de 18 anos. Nome, nascimento e sexo vêm do
+                  cadastro do dependente; o responsável legal é confirmado no passo seguinte. Para
+                  corrigir os dados do menor, <a href="/area/dependentes">atualize os dependentes</a>.
+                </>
+              ) : (
+                <>
+                  Estes dados vêm da sua conta e não podem ser alterados na inscrição. Dados
+                  incorretos? Atualize em <a href="/area/meus-dados">Meus dados</a> — o CPF exige
+                  atendimento da federação.
+                </>
+              )}
             </p>
           </div>
         </section>
@@ -474,8 +525,12 @@ export function FormularioInscricao({
           </h2>
           {campos.some((campo) => visivel(campo) && bloqueado(campo.nome?.trim() ?? '')) ? (
             <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-              Os dados do seu cadastro vêm preenchidos e <strong>não podem ser alterados</strong>{' '}
-              aqui. Para corrigir, <a href="/area/meus-dados">atualize em Meus dados</a>.
+              {atleta.dependente ? 'Os dados do dependente' : 'Os dados do seu cadastro'} vêm
+              preenchidos e <strong>não podem ser alterados</strong> aqui. Para corrigir,{' '}
+              <a href={atleta.dependente ? '/area/dependentes' : '/area/meus-dados'}>
+                {atleta.dependente ? 'atualize o dependente' : 'atualize em Meus dados'}
+              </a>
+              .
             </p>
           ) : null}
           {campos
@@ -678,9 +733,18 @@ export function FormularioInscricao({
 
                       {travado ? (
                         <small id={`${id}-cadastro`} className="muted">
-                          Dado do seu cadastro. Para alterar,{' '}
-                          <a href="/area/meus-dados">atualize em Meus dados</a>; CPF e sexo só
-                          mudam pela federação.
+                          {atleta.dependente ? (
+                            <>
+                              Dado do cadastro do dependente. Para alterar,{' '}
+                              <a href="/area/dependentes">atualize o dependente</a>.
+                            </>
+                          ) : (
+                            <>
+                              Dado do seu cadastro. Para alterar,{' '}
+                              <a href="/area/meus-dados">atualize em Meus dados</a>; CPF e sexo só
+                              mudam pela federação.
+                            </>
+                          )}
                         </small>
                       ) : null}
                     </>
@@ -705,12 +769,20 @@ export function FormularioInscricao({
 
           {atleta.menor ? (
             <div className="alerta alerta--erro" role="note">
-              Inscrição de menor de 18 anos: o responsável legal precisa autorizar.
+              {atleta.dependente
+                ? `Inscrição de ${atleta.nome}, menor de 18 anos: o responsável legal precisa autorizar.`
+                : 'Inscrição de menor de 18 anos: o responsável legal precisa autorizar.'}
             </div>
           ) : null}
 
           {atleta.menor ? (
             <div className="card card--pad" style={{ display: 'grid', gap: 18 }}>
+              {atleta.dependente && atleta.responsavelCpfMascara ? (
+                <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+                  Os dados abaixo vêm da sua conta. Confira o parentesco e autorize a inscrição do
+                  menor.
+                </p>
+              ) : null}
               <div className="field-row">
                 <div className="field">
                   <label htmlFor="responsavelNome">Nome completo do responsável *</label>
@@ -737,16 +809,50 @@ export function FormularioInscricao({
               <div className="field-row">
                 <div className="field">
                   <label htmlFor="responsavelCpf">CPF do responsável *</label>
-                  <input
-                    id="responsavelCpf"
-                    className="input"
-                    data-ndovu-mask
-                    inputMode="numeric"
-                    maxLength={14}
-                    value={responsavel.cpf}
-                    onChange={(e) => setResponsavel({ ...responsavel, cpf: e.target.value })}
-                    aria-invalid={Boolean(erroDe('responsavelCpf'))}
-                  />
+                  {atleta.responsavelCpfMascara ? (
+                    <>
+                      <label
+                        className="check-item"
+                        htmlFor="usarCpfDaConta"
+                        style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}
+                      >
+                        <input
+                          id="usarCpfDaConta"
+                          type="checkbox"
+                          checked={usarCpfDaConta}
+                          onChange={(e) => setUsarCpfDaConta(e.target.checked)}
+                        />
+                        <span>
+                          Usar o CPF da minha conta ({atleta.responsavelCpfMascara})
+                        </span>
+                      </label>
+                      {!usarCpfDaConta ? (
+                        <input
+                          id="responsavelCpf"
+                          className="input"
+                          data-ndovu-mask
+                          inputMode="numeric"
+                          maxLength={14}
+                          value={responsavel.cpf}
+                          onChange={(e) =>
+                            setResponsavel({ ...responsavel, cpf: e.target.value })
+                          }
+                          aria-invalid={Boolean(erroDe('responsavelCpf'))}
+                        />
+                      ) : null}
+                    </>
+                  ) : (
+                    <input
+                      id="responsavelCpf"
+                      className="input"
+                      data-ndovu-mask
+                      inputMode="numeric"
+                      maxLength={14}
+                      value={responsavel.cpf}
+                      onChange={(e) => setResponsavel({ ...responsavel, cpf: e.target.value })}
+                      aria-invalid={Boolean(erroDe('responsavelCpf'))}
+                    />
+                  )}
                 </div>
                 <div className="field">
                   <label htmlFor="responsavelTelefone">Telefone do responsável</label>
@@ -821,26 +927,39 @@ export function FormularioInscricao({
             resumo mesmo assim — é o nome do atleta que a federação confere.
           */}
           <div className="card card--pad">
-            <h3 style={{ fontSize: 16, marginBottom: 12 }}>Atleta</h3>
+            <h3 style={{ fontSize: 16, marginBottom: 12 }}>
+              {atleta.dependente ? 'Menor inscrito' : 'Atleta'}
+            </h3>
             <ul className="info-list">
               <li>
                 <div>
-                  <small>Nome completo</small>
-                  {atleta.nome}
+                  <small>{atleta.dependente ? 'Nome do menor' : 'Nome completo'}</small>
+                  <span data-ndovu-mask>{atleta.nome}</span>
                 </div>
               </li>
-              <li>
-                <div>
-                  <small>E-mail</small>
-                  {atleta.email}
-                </div>
-              </li>
-              <li>
-                <div>
-                  <small>CPF</small>
-                  {atleta.cpfMascara}
-                </div>
-              </li>
+              {atleta.dependente ? (
+                <li>
+                  <div>
+                    <small>Responsável</small>
+                    <span data-ndovu-mask>{responsavel.nome}</span>
+                  </div>
+                </li>
+              ) : (
+                <li>
+                  <div>
+                    <small>E-mail</small>
+                    <span data-ndovu-mask>{atleta.email}</span>
+                  </div>
+                </li>
+              )}
+              {!atleta.dependente ? (
+                <li>
+                  <div>
+                    <small>CPF</small>
+                    {atleta.cpfMascara}
+                  </div>
+                </li>
+              ) : null}
               <li>
                 <div>
                   <small>Nascimento</small>
@@ -849,9 +968,18 @@ export function FormularioInscricao({
               </li>
             </ul>
             <p className="muted" style={{ fontSize: 13, marginTop: 12, marginBottom: 0 }}>
-              Dados do cadastro — não podem ser alterados na inscrição. Para corrigir,{' '}
-              <a href="/area/meus-dados">atualize em Meus dados</a>; CPF e sexo só
-              mudam pela federação.
+              {atleta.dependente ? (
+                <>
+                  Inscrição para menor de 18 anos, autorizada pelo responsável. Para corrigir os
+                  dados do menor, <a href="/area/dependentes">atualize os dependentes</a>.
+                </>
+              ) : (
+                <>
+                  Dados do cadastro — não podem ser alterados na inscrição. Para corrigir,{' '}
+                  <a href="/area/meus-dados">atualize em Meus dados</a>; CPF e sexo só mudam pela
+                  federação.
+                </>
+              )}
             </p>
           </div>
 

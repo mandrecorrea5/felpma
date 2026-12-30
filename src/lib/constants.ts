@@ -89,6 +89,26 @@ export const SEXOS = [
   { label: 'Masculino', value: 'M' },
 ] as const
 
+/**
+ * Vínculo declarado entre o responsável pela conta e o menor inscrito.
+ *
+ * Fica no cadastro do dependente para pré-preencher o bloco do responsável na
+ * inscrição — a prova de consentimento guarda o texto declarado no envio.
+ */
+export const PARENTESCOS = [
+  { label: 'Filho', value: 'filho' },
+  { label: 'Filha', value: 'filha' },
+  { label: 'Enteado', value: 'enteado' },
+  { label: 'Enteada', value: 'enteada' },
+  { label: 'Neto', value: 'neto' },
+  { label: 'Neta', value: 'neta' },
+  { label: 'Sobrinho', value: 'sobrinho' },
+  { label: 'Sobrinha', value: 'sobrinha' },
+  { label: 'Tutelado', value: 'tutelado' },
+  { label: 'Tutelada', value: 'tutelada' },
+  { label: 'Outro', value: 'outro' },
+] as const
+
 export const MOVIMENTOS = [
   { label: 'Arranco', value: 'arranco' },
   { label: 'Arremesso', value: 'arremesso' },

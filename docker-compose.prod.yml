@@ -130,6 +130,7 @@ services:
       - uploads-media:/uploads/media:ro
       - uploads-documentos:/uploads/documentos:ro
       - uploads-inscricoes:/uploads/arquivos-inscricao:ro
+      - uploads-filiacao:/uploads/arquivos-filiacao:ro
     depends_on:
       postgres:
         condition: service_healthy

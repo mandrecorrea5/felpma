@@ -7,25 +7,55 @@ import { rastreia } from '@/lib/ndovu/client'
 
 export type PerfilFiliacao = {
   nome: string
+  tipo?: 'atleta' | 'atleta-social' | 'arbitro' | 'clube' | 'tecnico' | null
   descricao?: string | null
-  anuidade?: number | null
-  linkInscricao?: string | null
+  /** Só vem preenchido quando a tabela de valores está publicada. */
+  preco?: string | null
   documentos: string[]
   formulario?: { url: string; titulo: string } | null
 }
 
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const ctaDoPerfil = (
+  perfil: PerfilFiliacao,
+  filiacaoAberta: boolean,
+): { destino: string; href: string; rotulo: string } => {
+  if (perfil.tipo === 'clube') {
+    return {
+      destino: 'contato',
+      href: `/contato?assunto=filiacao&perfil=${encodeURIComponent(perfil.nome)}`,
+      rotulo: 'Falar com a secretaria',
+    }
+  }
+
+  if (!filiacaoAberta) {
+    return {
+      destino: 'area_filiado',
+      href: '/area/filiacao',
+      rotulo: 'Ver filiação na área do filiado',
+    }
+  }
+
+  return {
+    destino: 'area_filiado',
+    href: perfil.tipo ? `/area/filiacao/solicitar?tipo=${perfil.tipo}` : '/area/filiacao',
+    rotulo: `Solicitar filiação de ${perfil.nome}`,
+  }
+}
 
 export function FiliacaoPerfis({
-  perfis,
+  filiacaoAberta = false,
   inicial = 0,
+  perfis,
 }: {
-  perfis: PerfilFiliacao[]
+  filiacaoAberta?: boolean
   inicial?: number
+  perfis: PerfilFiliacao[]
 }) {
   const [sel, setSel] = useState(Math.min(Math.max(inicial, 0), perfis.length - 1))
   const atual = perfis[sel]
   if (!atual) return null
+
+  const cta = ctaDoPerfil(atual, filiacaoAberta)
 
   return (
     <>
@@ -80,55 +110,30 @@ export function FiliacaoPerfis({
         ) : null}
         <div className="anuidade">
           <div>
-            <small>Anuidade</small>
-            <strong>
-              {typeof atual.anuidade === 'number' ? brl(atual.anuidade) : 'Consulte a federação'}
-            </strong>
+            <small>Valor</small>
+            <strong>{atual.preco ?? 'Consulte a federação'}</strong>
           </div>
-          {atual.linkInscricao ? (
-            // `data-ndovu-manual`: a delegação automática chamaria isso de
-            // `link_externo`. Aqui o nome é o do funil, e o perfil vai junto.
-            <a
-              href={atual.linkInscricao}
-              className="btn btn--vermelho"
-              data-ndovu-manual
-              onClick={() => {
-                rastreia.acao('filiacao_iniciada', {
-                  feature: 'filiacao',
-                  metadados: {
-                    perfil: atual.nome,
-                    destino: 'formulario_externo',
-                    temFormulario: Boolean(atual.formulario),
-                  },
-                })
-                eventoGA('filiacao_iniciada', {
+          <a
+            href={cta.href}
+            className="btn btn--vermelho"
+            data-ndovu-manual
+            onClick={() => {
+              rastreia.acao('filiacao_iniciada', {
+                feature: 'filiacao',
+                metadados: {
                   perfil: atual.nome,
-                  destino: 'formulario_externo',
-                })
-              }}
-            >
-              Iniciar filiação de {atual.nome}
-            </a>
-          ) : (
-            <a
-              href={`/contato?assunto=filiacao&perfil=${encodeURIComponent(atual.nome)}`}
-              className="btn btn--vermelho"
-              data-ndovu-manual
-              onClick={() => {
-                rastreia.acao('filiacao_iniciada', {
-                  feature: 'filiacao',
-                  metadados: {
-                    perfil: atual.nome,
-                    destino: 'form_contato',
-                    temFormulario: Boolean(atual.formulario),
-                  },
-                })
-                eventoGA('filiacao_iniciada', { perfil: atual.nome, destino: 'form_contato' })
-              }}
-            >
-              Solicitar filiação de {atual.nome}
-            </a>
-          )}
+                  destino: cta.destino,
+                  temFormulario: Boolean(atual.formulario),
+                },
+              })
+              eventoGA('filiacao_iniciada', {
+                perfil: atual.nome,
+                destino: cta.destino,
+              })
+            }}
+          >
+            {cta.rotulo}
+          </a>
         </div>
       </div>
     </>

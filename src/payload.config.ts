@@ -8,6 +8,13 @@ import sharp from 'sharp'
 
 import { Users } from './collections/Users'
 import { Atletas } from './collections/Atletas'
+import { Dependentes } from './collections/Dependentes'
+import { Pessoas } from './collections/Pessoas'
+import { Clubes } from './collections/Clubes'
+import { Filiacoes } from './collections/Filiacoes'
+import { ParcelasFiliacao } from './collections/ParcelasFiliacao'
+import { ArquivosFiliacao } from './collections/ArquivosFiliacao'
+import { ValoresFiliacao } from './collections/ValoresFiliacao'
 import { FormulariosInscricao } from './collections/FormulariosInscricao'
 import { Inscricoes } from './collections/Inscricoes'
 import { ArquivosInscricao } from './collections/ArquivosInscricao'
@@ -27,6 +34,7 @@ import { Mensagens } from './collections/Mensagens'
 import { Configuracoes } from './globals/Configuracoes'
 import { Home } from './globals/Home'
 import { Filiacao } from './globals/Filiacao'
+import { ConfigFiliacao } from './globals/ConfigFiliacao'
 import { Federacao } from './globals/Federacao'
 import { migrations } from './migrations'
 import { emailAdapter } from './lib/email'
@@ -74,11 +82,18 @@ export default buildConfig({
     Media,
     Users,
     Atletas,
+    Dependentes,
+    Pessoas,
+    Clubes,
+    Filiacoes,
+    ParcelasFiliacao,
+    ArquivosFiliacao,
+    ValoresFiliacao,
     FormulariosInscricao,
     Inscricoes,
     ArquivosInscricao,
   ],
-  globals: [Home, Filiacao, Federacao, Configuracoes],
+  globals: [Home, Filiacao, ConfigFiliacao, Federacao, Configuracoes],
   // Resend por variáveis de ambiente. Sem credenciais, em dev o link sai no
   // terminal; em produção o cadastro fica bloqueado até configurar
   // (ver src/lib/email.ts).

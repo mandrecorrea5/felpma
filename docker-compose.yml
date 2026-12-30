@@ -55,9 +55,12 @@ services:
       - uploads-documentos:/app/documentos
       # Documentos privados das inscrições (atestado, comprovante)
       - uploads-inscricoes:/app/arquivos-inscricao
+      # Documentos e comprovantes da filiação (privados)
+      - uploads-filiacao:/app/arquivos-filiacao
 
 volumes:
   pgdata:
   uploads-media:
   uploads-documentos:
   uploads-inscricoes:
+  uploads-filiacao:

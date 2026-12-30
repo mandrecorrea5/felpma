@@ -8,10 +8,16 @@ import { dataLonga, periodo } from '@/lib/format'
 import {
   eventoPorSlug,
   formularioPublicado,
-  inscricoesDoAtletaNoEvento,
+  inscricoesDoInscritoNoEvento,
   inscritosNoEvento,
 } from '@/lib/inscricoes/consultas'
 import { estadoInscricao, type EventoParaInscricao } from '@/lib/inscricoes/estado'
+import {
+  dependentesDoAtleta,
+  type Inscrito,
+  inscritoDaConta,
+  inscritoDoDependente,
+} from '@/lib/inscricoes/inscrito'
 
 export const metadata: Metadata = {
   title: 'Inscrição',
@@ -21,6 +27,12 @@ export const dynamic = 'force-dynamic'
 
 type Props = { params: Promise<{ evento: string }> }
 
+type Situacao = {
+  estado: ReturnType<typeof estadoInscricao>
+  inscricoes: Awaited<ReturnType<typeof inscricoesDoInscritoNoEvento>>
+  pessoa: Inscrito
+}
+
 export default async function InscricaoEventoPage({ params }: Props) {
   const { evento: slug } = await params
   const evento = await eventoPorSlug(slug)
@@ -29,16 +41,49 @@ export default async function InscricaoEventoPage({ params }: Props) {
   const formulario = await formularioPublicado(evento.id)
   const atleta = await atletaAtual()
   const inscritos = await inscritosNoEvento(evento)
-  const inscricoes = atleta ? await inscricoesDoAtletaNoEvento(evento.id, atleta.id) : []
 
-  const estado = estadoInscricao(evento as EventoParaInscricao, {
+  const contexto = (quantas: number) => ({
     temFormulario: Boolean(formulario),
     inscritos,
-    inscricoesDoAtleta: inscricoes.length,
+    inscricoesDoAtleta: quantas,
     limitePorAtleta: formulario?.limitePorAtleta ?? 1,
   })
 
+  // Cada pessoa (titular e dependentes) tem a própria situação: o evento pode
+  // estar "inscrito" para o pai e ainda aberto para os filhos.
+  const dependentes = atleta ? await dependentesDoAtleta(atleta.id) : []
+  const pessoas: Inscrito[] = atleta
+    ? [
+        inscritoDaConta(atleta),
+        ...dependentes.map((dependente) => inscritoDoDependente(atleta, dependente)),
+      ]
+    : []
+  const situacoes: Situacao[] = await Promise.all(
+    pessoas.map(async (pessoa) => {
+      const inscricoes = atleta
+        ? await inscricoesDoInscritoNoEvento(evento.id, atleta.id, pessoa.dependenteId)
+        : []
+      return {
+        estado: estadoInscricao(evento as EventoParaInscricao, contexto(inscricoes.length)),
+        inscricoes,
+        pessoa,
+      }
+    }),
+  )
+
+  const estado = situacoes[0]?.estado ?? estadoInscricao(evento as EventoParaInscricao, contexto(0))
+  const podemInscrever = situacoes.filter(
+    (situacao) => situacao.estado.podeInscrever && (!situacao.pessoa.ehDependente || situacao.pessoa.menor),
+  )
+  const inscricoesDaConta = situacoes[0]?.inscricoes ?? []
+
   const retorno = encodeURIComponent(`/inscricoes/${slug}/formulario`)
+  const rotulo =
+    estado.estado === 'inscrito' && podemInscrever.length > 0 ? 'Inscrições abertas' : estado.rotulo
+  const detalhe =
+    estado.estado === 'inscrito' && podemInscrever.length > 0
+      ? 'Você já tem inscrição neste evento, mas ainda pode inscrever um dependente menor.'
+      : estado.detalhe
 
   return (
     <>
@@ -52,8 +97,10 @@ export default async function InscricaoEventoPage({ params }: Props) {
         ]}
       >
         <div className="comp-card__tags">
-          <span className={`status ${estado.estado === 'aberto' ? 'status--green' : 'status--gray'}`}>
-            {estado.rotulo}
+          <span
+            className={`status ${estado.estado === 'aberto' || podemInscrever.length > 0 ? 'status--green' : 'status--gray'}`}
+          >
+            {rotulo}
           </span>
           {evento.categorias ? <span className="tag tag--cinza">{evento.categorias}</span> : null}
         </div>
@@ -61,7 +108,7 @@ export default async function InscricaoEventoPage({ params }: Props) {
 
       <div className="container section" style={{ display: 'grid', gap: 28, maxWidth: 820 }}>
         <div className="card card--pad">
-          <p style={{ margin: 0 }}>{estado.detalhe}</p>
+          <p style={{ margin: 0 }}>{detalhe}</p>
           {evento.pesagem ? (
             <p className="muted" style={{ margin: '10px 0 0', fontSize: 14 }}>
               Pesagem oficial: {evento.pesagem}
@@ -74,24 +121,36 @@ export default async function InscricaoEventoPage({ params }: Props) {
           ) : null}
 
           <div style={{ marginTop: 20, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {estado.estado === 'aberto' ? (
-              atleta ? (
-                <Link href={`/inscricoes/${slug}/formulario`} className="btn btn--azul">
-                  {inscricoes.length > 0 ? 'Inscrever em outra categoria' : 'Preencher inscrição'}
-                </Link>
-              ) : (
-                <Link href={`/area/entrar?retorno=${retorno}`} className="btn btn--azul">
-                  Entrar para se inscrever
+            {podemInscrever.map((situacao) => {
+              const { pessoa, estado: estadoDaPessoa } = situacao
+              return (
+                <Link
+                  key={pessoa.dependenteId ?? 'conta'}
+                  href={`/inscricoes/${slug}/formulario${pessoa.dependenteId != null ? `?para=${pessoa.dependenteId}` : ''}`}
+                  className="btn btn--azul"
+                  data-ndovu-mask
+                >
+                  {pessoa.ehDependente
+                    ? `Inscrever ${pessoa.nome.split(' ')[0]}`
+                    : estadoDaPessoa.estado === 'aberto' && situacao.inscricoes.length > 0
+                      ? 'Inscrever em outra categoria'
+                      : 'Preencher inscrição'}
                 </Link>
               )
+            })}
+
+            {!atleta && estado.estado === 'aberto' ? (
+              <Link href={`/area/entrar?retorno=${retorno}`} className="btn btn--azul">
+                Entrar para se inscrever
+              </Link>
             ) : null}
 
-            {estado.estado === 'inscrito' && inscricoes.length > 0 ? (
+            {estado.estado === 'inscrito' && inscricoesDaConta.length > 0 ? (
               <Link
-                href={`/area/inscricoes/${inscricoes[0].protocolo}`}
+                href={`/area/inscricoes/${inscricoesDaConta[0].protocolo}`}
                 className="btn btn--azul"
               >
-                {inscricoes.length > 1 ? 'Ver minhas inscrições' : 'Ver minha inscrição'}
+                {inscricoesDaConta.length > 1 ? 'Ver minhas inscrições' : 'Ver minha inscrição'}
               </Link>
             ) : null}
 
@@ -110,6 +169,18 @@ export default async function InscricaoEventoPage({ params }: Props) {
               Detalhes do evento
             </Link>
           </div>
+
+          {atleta && dependentes.length === 0 && podemInscrever.length > 0 ? (
+            <p className="muted" style={{ fontSize: 13, marginBottom: 0 }}>
+              Vai inscrever um filho ou outro menor?{' '}
+              <Link
+                href={`/area/dependentes?retorno=${encodeURIComponent(`/inscricoes/${slug}/formulario`)}`}
+              >
+                Cadastre o dependente
+              </Link>{' '}
+              e depois volte para inscrevê-lo.
+            </p>
+          ) : null}
         </div>
 
         {formulario?.descricao ? (

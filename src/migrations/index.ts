@@ -17,6 +17,11 @@ import * as migration_20261124_194213_valor_inscricao from './20261124_194213_va
 import * as migration_20261125_040202_pix_inscricao from './20261125_040202_pix_inscricao';
 import * as migration_20261129_134236_dispensa_comprovante from './20261129_134236_dispensa_comprovante';
 import * as migration_20261201_185255_texto_destaque_por_evento from './20261201_185255_texto_destaque_por_evento';
+import * as migration_20261207_011500_add_dependentes from './20261207_011500_add_dependentes';
+import * as migration_20261218_030313_filiacao from './20261218_030313_filiacao';
+import * as migration_20261229_215518_secretaria from './20261229_215518_secretaria';
+import * as migration_20261230_125816_parcelamento from './20261230_125816_parcelamento';
+import * as migration_20261230_125922_atleta_social_valor from './20261230_125922_atleta_social_valor';
 
 export const migrations = [
   {
@@ -112,6 +117,31 @@ export const migrations = [
   {
     up: migration_20261201_185255_texto_destaque_por_evento.up,
     down: migration_20261201_185255_texto_destaque_por_evento.down,
-    name: '20261201_185255_texto_destaque_por_evento'
+    name: '20261201_185255_texto_destaque_por_evento',
+  },
+  {
+    up: migration_20261207_011500_add_dependentes.up,
+    down: migration_20261207_011500_add_dependentes.down,
+    name: '20261207_011500_add_dependentes',
+  },
+  {
+    up: migration_20261218_030313_filiacao.up,
+    down: migration_20261218_030313_filiacao.down,
+    name: '20261218_030313_filiacao',
+  },
+  {
+    up: migration_20261229_215518_secretaria.up,
+    down: migration_20261229_215518_secretaria.down,
+    name: '20261229_215518_secretaria',
+  },
+  {
+    up: migration_20261230_125816_parcelamento.up,
+    down: migration_20261230_125816_parcelamento.down,
+    name: '20261230_125816_parcelamento',
+  },
+  {
+    up: migration_20261230_125922_atleta_social_valor.up,
+    down: migration_20261230_125922_atleta_social_valor.down,
+    name: '20261230_125922_atleta_social_valor'
   },
 ];

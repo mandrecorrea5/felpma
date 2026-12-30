@@ -83,21 +83,27 @@ export async function enviarInscricaoParaFederacao(args: {
   atleta: Pick<Atleta, 'email' | 'nome' | 'telefone'>
   evento: Pick<Competicao, 'cidade' | 'dataFim' | 'dataInicio' | 'local' | 'nome' | 'uf'>
   inscricao: Pick<Inscricao, 'enviadaEm' | 'id' | 'protocolo' | 'status'>
+  /** Quem compete, quando não é o titular da conta. */
+  inscrito?: null | { dependente: boolean; nome: string }
   payload: Payload
   respostas: RespostaSnapshot[]
 }): Promise<boolean> {
   const { anexos, atleta, evento, inscricao, payload, respostas } = args
+  const inscrito = args.inscrito ?? null
+  const nomeInscrito = inscrito?.nome?.trim() || atleta.nome
+  const nomeResponsavel = inscrito?.dependente ? atleta.nome : undefined
 
   const html = emailFederacaoInscricao({
     adminUrl: adminUrl(inscricao.id),
     anexos: anexos.map((anexo) => anexo.nome),
-    atleta: atleta.nome,
+    atleta: nomeInscrito,
     emailAtleta: atleta.email,
     enviadaEm: dataHora(inscricao.enviadaEm),
     evento: evento.nome,
     local: localDoEvento(evento) || undefined,
     protocolo: inscricao.protocolo,
     quando: periodo(evento.dataInicio, evento.dataFim) || undefined,
+    ...(nomeResponsavel ? { responsavel: nomeResponsavel } : {}),
     respostas: detalhesDasRespostas(respostas),
     situacao: labelOf(STATUS_INSCRICAO, inscricao.status),
     ...(atleta.telefone ? { telefone: atleta.telefone } : {}),
@@ -108,7 +114,7 @@ export async function enviarInscricaoParaFederacao(args: {
     html,
     payload,
     replyTo: atleta.email,
-    subject: `Nova inscrição — ${evento.nome} — ${atleta.nome}`,
+    subject: `Nova inscrição — ${evento.nome} — ${nomeInscrito}`,
   })
 }
 
@@ -118,18 +124,24 @@ export async function enviarComprovanteParaFederacao(args: {
   atleta: Pick<Atleta, 'email' | 'nome' | 'telefone'>
   evento: Pick<Competicao, 'nome'>
   inscricao: Pick<Inscricao, 'enviadaEm' | 'id' | 'protocolo' | 'status'>
+  /** Quem compete, quando não é o titular da conta. */
+  inscrito?: null | { dependente: boolean; nome: string }
   payload: Payload
 }): Promise<boolean> {
   const { anexo, atleta, evento, inscricao, payload } = args
+  const inscrito = args.inscrito ?? null
+  const nomeInscrito = inscrito?.nome?.trim() || atleta.nome
+  const nomeResponsavel = inscrito?.dependente ? atleta.nome : undefined
 
   const html = emailFederacaoComprovante({
     adminUrl: adminUrl(inscricao.id),
     arquivo: anexo.nome,
-    atleta: atleta.nome,
+    atleta: nomeInscrito,
     emailAtleta: atleta.email,
     enviadaEm: dataHora(inscricao.enviadaEm),
     evento: evento.nome,
     protocolo: inscricao.protocolo,
+    ...(nomeResponsavel ? { responsavel: nomeResponsavel } : {}),
     situacao: labelOf(STATUS_INSCRICAO, inscricao.status),
     ...(atleta.telefone ? { telefone: atleta.telefone } : {}),
   })
@@ -139,6 +151,6 @@ export async function enviarComprovanteParaFederacao(args: {
     html,
     payload,
     replyTo: atleta.email,
-    subject: `Comprovante de pagamento — ${evento.nome} — ${atleta.nome}`,
+    subject: `Comprovante de pagamento — ${evento.nome} — ${nomeInscrito}`,
   })
 }

@@ -72,6 +72,9 @@ export async function criarConta(_prev: EstadoFormulario, form: FormData): Promi
     telefone: texto(form, 'telefone'),
     cidade: texto(form, 'cidade'),
     uf: texto(form, 'uf') || 'MA',
+    cep: texto(form, 'cep'),
+    endereco: texto(form, 'endereco'),
+    bairro: texto(form, 'bairro'),
   }
 
   // Erros por campo: a tela destaca cada um e mantém o que a pessoa digitou.
@@ -154,6 +157,9 @@ export async function criarConta(_prev: EstadoFormulario, form: FormData): Promi
         telefone: campos.telefone.replace(/\D/g, '').slice(0, 11) || undefined,
         cidade: campos.cidade.slice(0, 120) || undefined,
         uf: campos.uf.slice(0, 2).toUpperCase(),
+        cep: campos.cep.slice(0, 9) || undefined,
+        endereco: campos.endereco.slice(0, 160) || undefined,
+        bairro: campos.bairro.slice(0, 80) || undefined,
         status: 'pendente',
         aceitePrivacidade: {
           versao: '2026-10',
@@ -329,8 +335,11 @@ export async function atualizarDadosAction(_prev: EstadoFormulario, form: FormDa
   }
 
   const dados: {
+    bairro: null | string
+    cep: null | string
     cidade: null | string
     dataNascimento?: string
+    endereco: null | string
     nome: string
     sexo?: 'F' | 'M'
     telefone: null | string
@@ -340,6 +349,9 @@ export async function atualizarDadosAction(_prev: EstadoFormulario, form: FormDa
     telefone: texto(form, 'telefone').replace(/\D/g, '').slice(0, 11) || null,
     cidade: texto(form, 'cidade').slice(0, 120) || null,
     uf: (texto(form, 'uf') || 'MA').slice(0, 2).toUpperCase(),
+    cep: texto(form, 'cep').slice(0, 9) || null,
+    endereco: texto(form, 'endereco').slice(0, 160) || null,
+    bairro: texto(form, 'bairro').slice(0, 80) || null,
   }
 
   if (corrigiuNascimento) dados.dataNascimento = nascimentoISO
@@ -442,6 +454,12 @@ export async function excluirContaAction(_prev: EstadoFormulario, form: FormData
     await payload.delete({
       collection: 'inscricoes',
       where: { atleta: { equals: atleta.id } },
+      overrideAccess: true,
+    })
+    // Dependentes não têm dados próprios além do cadastro; saem junto com a conta.
+    await payload.delete({
+      collection: 'dependentes',
+      where: { responsavel: { equals: atleta.id } },
       overrideAccess: true,
     })
     await payload.delete({ collection: 'atletas', id: atleta.id, overrideAccess: true })

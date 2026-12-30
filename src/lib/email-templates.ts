@@ -157,6 +157,8 @@ export const emailConfirmacaoInscricao = (args: {
   detalhes: DetalheInscricaoEmail[]
   enviadaEm?: string
   evento: string
+  /** Nome do menor quando a inscrição é para terceiros. */
+  inscrito?: null | string
   local?: string
   nome?: null | string
   protocolo: string
@@ -165,6 +167,10 @@ export const emailConfirmacaoInscricao = (args: {
 }): string => {
   const url = `${base()}/area/inscricoes/${encodeURIComponent(args.protocolo)}`
   const saudacao = primeiroNome(args.nome) ? `Olá, ${escapar(primeiroNome(args.nome))}.` : 'Olá.'
+  const nomeInscrito = args.inscrito?.trim()
+  const abertura = nomeInscrito
+    ? `Recebemos a inscrição de <strong style="color:#14141a">${escapar(nomeInscrito)}</strong> para <strong style="color:#14141a">${escapar(args.evento)}</strong>.`
+    : `Recebemos sua inscrição para <strong style="color:#14141a">${escapar(args.evento)}</strong>.`
 
   const linhas = [
     args.quando ? linhaDetalhe('Quando', args.quando) : '',
@@ -199,7 +205,7 @@ export const emailConfirmacaoInscricao = (args: {
 
   return layout(
     'Inscrição confirmada',
-    `<p style="margin:0">${saudacao} Recebemos sua inscrição para <strong style="color:#14141a">${escapar(args.evento)}</strong>.</p>
+    `<p style="margin:0">${saudacao} ${abertura}</p>
      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 0;background:#1c0a96;border-radius:12px">
        <tr>
          <td style="padding:18px 20px;font-family:Arial,Helvetica,sans-serif">
@@ -284,12 +290,15 @@ export const emailFederacaoInscricao = (args: {
   local?: string
   protocolo: string
   quando?: string
+  /** Responsável pela conta, quando `atleta` é um dependente menor. */
+  responsavel?: string
   respostas: DetalheInscricaoEmail[]
   situacao?: string
   telefone?: string
 }): string => {
   const linhas = [
     linhaDetalhe('Atleta', args.atleta),
+    args.responsavel ? linhaDetalhe('Responsável', args.responsavel) : '',
     linhaDetalhe('E-mail', args.emailAtleta),
     args.telefone ? linhaDetalhe('Telefone', args.telefone) : '',
     linhaDetalhe('Evento', args.evento),
@@ -327,11 +336,14 @@ export const emailFederacaoComprovante = (args: {
   enviadaEm?: string
   evento: string
   protocolo: string
+  /** Responsável pela conta, quando `atleta` é um dependente menor. */
+  responsavel?: string
   situacao?: string
   telefone?: string
 }): string => {
   const linhas = [
     linhaDetalhe('Atleta', args.atleta),
+    args.responsavel ? linhaDetalhe('Responsável', args.responsavel) : '',
     linhaDetalhe('E-mail', args.emailAtleta),
     args.telefone ? linhaDetalhe('Telefone', args.telefone) : '',
     linhaDetalhe('Evento', args.evento),
@@ -351,6 +363,90 @@ export const emailFederacaoComprovante = (args: {
      ${botao(args.adminUrl, 'Abrir inscrição no painel')}`,
     'Você recebeu este e-mail porque ele faz parte da operação de inscrições da FELPMA.',
     `Comprovante de pagamento — inscrição ${args.protocolo}.`,
+  )
+}
+
+/** Cópia operacional de uma nova solicitação de filiação. */
+export const emailFederacaoFiliacao = (args: {
+  adminUrl: string
+  categoria?: string
+  clube?: string
+  emailAtleta?: string
+  id: number | string
+  pagamento?: string
+  parcelamento?: string
+  pessoa: string
+  responsavel?: string
+  solicitadaEm?: string
+  telefone?: string
+  temporada: number
+  tipo: string
+  valor: string
+}): string => {
+  const linhas = [
+    linhaDetalhe('Pessoa', args.pessoa),
+    args.responsavel ? linhaDetalhe('Responsável', args.responsavel) : '',
+    linhaDetalhe('Tipo', args.tipo),
+    args.categoria ? linhaDetalhe('Categoria', args.categoria) : '',
+    linhaDetalhe('Temporada', String(args.temporada)),
+    args.clube ? linhaDetalhe('Clube/CT', args.clube) : '',
+    linhaDetalhe('Valor', args.valor),
+    args.parcelamento ? linhaDetalhe('Parcelamento', args.parcelamento) : '',
+    args.pagamento ? linhaDetalhe('Pagamento', args.pagamento) : '',
+    args.emailAtleta ? linhaDetalhe('E-mail', args.emailAtleta) : '',
+    args.telefone ? linhaDetalhe('Telefone', args.telefone) : '',
+    args.solicitadaEm ? linhaDetalhe('Solicitada em', args.solicitadaEm) : '',
+  ]
+    .filter(Boolean)
+    .join('')
+
+  return layout(
+    'Nova filiação recebida',
+    `<p style="margin:0">Uma nova solicitação de filiação foi enviada pelo site da FELPMA.</p>
+     ${blocoProtocolo(`Filiação #${args.id}`)}
+     ${tabelaDetalhes(linhas)}
+     ${caixa('A filiação começa como solicitação. Confira o pagamento e os dados no painel antes de aprovar.', true)}
+     ${botao(args.adminUrl, 'Abrir no painel')}`,
+    'Você recebeu este e-mail porque ele faz parte da operação de filiação da FELPMA.',
+    `Nova filiação — ${args.pessoa} — ${args.tipo} ${args.temporada}.`,
+  )
+}
+
+/** Aviso de comprovante de pagamento enviado para uma filiação. */
+export const emailFederacaoFiliacaoComprovante = (args: {
+  adminUrl: string
+  arquivo: string
+  emailAtleta?: string
+  id: number | string
+  parcela?: string
+  pessoa: string
+  responsavel?: string
+  temporada: number
+  tipo: string
+  valor: string
+}): string => {
+  const linhas = [
+    linhaDetalhe('Pessoa', args.pessoa),
+    args.responsavel ? linhaDetalhe('Responsável', args.responsavel) : '',
+    linhaDetalhe('Tipo', args.tipo),
+    linhaDetalhe('Temporada', String(args.temporada)),
+    args.parcela ? linhaDetalhe('Parcela', args.parcela) : '',
+    linhaDetalhe('Valor', args.valor),
+    linhaDetalhe('Comprovante', args.arquivo),
+    args.emailAtleta ? linhaDetalhe('E-mail', args.emailAtleta) : '',
+  ]
+    .filter(Boolean)
+    .join('')
+
+  return layout(
+    'Comprovante de filiação recebido',
+    `<p style="margin:0">O filiado enviou um comprovante de pagamento para a filiação abaixo.</p>
+     ${blocoProtocolo(`Filiação #${args.id}`)}
+     ${tabelaDetalhes(linhas)}
+     ${caixa('O comprovante segue anexado a este e-mail. Se não aparecer, abra a filiação no painel para baixar o original.', true)}
+     ${botao(args.adminUrl, 'Abrir filiação no painel')}`,
+    'Você recebeu este e-mail porque ele faz parte da operação de filiação da FELPMA.',
+    `Comprovante de filiação — ${args.pessoa} — ${args.tipo} ${args.temporada}.`,
   )
 }
 

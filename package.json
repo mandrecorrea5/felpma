@@ -19,6 +19,11 @@
     "migrate": "cross-env NODE_OPTIONS=--no-deprecation payload migrate",
     "typecheck": "tsc --noEmit",
     "verificar:inscricoes": "cross-env NODE_OPTIONS=--no-deprecation payload run scripts/verificar-inscricoes.ts",
+    "verificar:dependentes": "cross-env NODE_OPTIONS=\"--no-deprecation --conditions=react-server\" payload run scripts/verificar-dependentes.ts",
+    "verificar:filiacao": "cross-env NODE_OPTIONS=\"--no-deprecation --conditions=react-server\" payload run scripts/verificar-filiacao.ts",
+    "verificar:permissoes": "cross-env NODE_OPTIONS=\"--no-deprecation\" payload run scripts/verificar-permissoes.ts",
+    "e2e:filiacao": "cross-env NODE_OPTIONS=\"--no-deprecation\" payload run scripts/e2e-filiacao.ts",
+    "e2e:secretaria": "cross-env NODE_OPTIONS=\"--no-deprecation\" payload run scripts/e2e-secretaria.ts",
     "verificar:ndovu": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/verificar-ndovu.ts",
     "testar:importacao": "cross-env NODE_OPTIONS=--no-deprecation tsx scripts/testar-importacao-resultado.ts"
   },
@@ -40,6 +45,7 @@
     "payload": "3.91.0",
     "pdfjs-dist": "4.10.38",
     "pdfkit": "^0.20.2",
+    "qrcode-generator": "2.0.4",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "server-only": "^0.0.1",
@@ -53,6 +59,7 @@
     "@types/react-dom": "19.2.3",
     "eslint": "^9.16.0",
     "eslint-config-next": "16.3.3",
+    "playwright": "1.58.2",
     "prettier": "^3.4.2",
     "tsx": "4.23.15",
     "typescript": "5.7.3"

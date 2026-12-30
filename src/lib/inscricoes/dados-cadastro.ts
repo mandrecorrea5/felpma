@@ -1,4 +1,3 @@
-import type { Atleta } from '@/payload-types'
 import { idadeNoAnoDoEvento } from './idade'
 import { type CampoFormulario, ehSecao, type Resposta, type Respostas } from './validacao'
 
@@ -15,6 +14,23 @@ import { type CampoFormulario, ehSecao, type Resposta, type Respostas } from './
  */
 
 type TipoDado = 'cidade' | 'email' | 'idade' | 'nascimento' | 'nome' | 'sexo' | 'telefone' | 'uf'
+
+/**
+ * Dados mínimos de quem está sendo inscrito.
+ *
+ * Para o titular, vêm da conta. Para um dependente, nome/nascimento/sexo são do
+ * menor e e-mail/telefone/cidade/UF continuam sendo do responsável — é com ele
+ * que a federação fala.
+ */
+export type DadosDoInscrito = {
+  cidade?: null | string
+  dataNascimento: string
+  email?: null | string
+  nome: string
+  sexo?: 'F' | 'M' | null
+  telefone?: null | string
+  uf?: null | string
+}
 
 type DadoDoCadastro = { bloqueado: boolean; valor: Resposta }
 
@@ -117,7 +133,7 @@ const opcaoDeSexo = (campo: CampoFormulario, sexo: 'F' | 'M'): null | string => 
 
 const valorDoCadastro = (
   campo: CampoFormulario,
-  atleta: Atleta,
+  atleta: DadosDoInscrito,
   inicioDoEvento?: null | string,
 ): DadoDoCadastro | null => {
   const tipo = tipoDoCampo(campo)
@@ -169,7 +185,7 @@ const valorDoCadastro = (
  */
 export const dadosIniciaisDoCadastro = (
   campos: CampoFormulario[],
-  atleta: Atleta,
+  atleta: DadosDoInscrito,
   inicioDoEvento?: null | string,
   respostasAtuais: Respostas = {},
 ): { bloqueados: string[]; respostas: Respostas } => {
@@ -201,7 +217,7 @@ export const dadosIniciaisDoCadastro = (
 export const aplicarDadosDoCadastro = (
   campos: CampoFormulario[],
   respostas: Respostas,
-  atleta: Atleta,
+  atleta: DadosDoInscrito,
   inicioDoEvento?: null | string,
 ): Respostas => {
   const final: Respostas = { ...respostas }

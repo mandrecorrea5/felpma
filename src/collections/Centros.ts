@@ -111,11 +111,26 @@ export const Centros: CollectionConfig = {
     { name: 'galeria', type: 'upload', relationTo: 'media', hasMany: true },
     { name: 'descricao', label: 'Sobre o CT', type: 'richText' },
     {
+      name: 'clube',
+      label: 'Clube vinculado',
+      type: 'relationship',
+      relationTo: 'clubes',
+      index: true,
+      admin: {
+        description:
+          'Clube ao qual este CT pertence. A filiação do clube fica em Filiação › Filiações; este campo só faz o vínculo.',
+      },
+    },
+    {
       name: 'ativo',
-      label: 'Filiação ativa (aparece no site)',
+      label: 'Exibir no site',
       type: 'checkbox',
       defaultValue: true,
-      admin: { position: 'sidebar' },
+      admin: {
+        position: 'sidebar',
+        description:
+          'Interruptor do diretório público. Não representa a filiação do clube — isso fica em Filiação › Filiações.',
+      },
     },
     slugField('nome'),
   ],

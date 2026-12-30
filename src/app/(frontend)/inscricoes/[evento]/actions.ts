@@ -6,7 +6,7 @@ import type { Inscricao } from '@/payload-types'
 import { atletaAtual } from '@/lib/atleta/sessao'
 import type { EstadoFormulario } from '@/lib/atleta/tipos'
 import { cpfValido, normalizarCpf } from '@/lib/cpf'
-import { cifrar } from '@/lib/crypto/campos'
+import { cifrar, decifrar, ehCifrado } from '@/lib/crypto/campos'
 import {
   categoriaIdadeDeRespostas,
   categoriaIdadeValorDeRespostas,
@@ -27,13 +27,13 @@ import {
   estadoInscricao,
   type EventoParaInscricao,
 } from '@/lib/inscricoes/estado'
-import { ehMenorDeIdade, idadeEm } from '@/lib/inscricoes/idade'
 import {
   eventoPorSlug,
   formularioPublicado,
-  inscricoesDoAtletaNoEvento,
+  inscricoesDoInscritoNoEvento,
   inscritosNoEvento,
 } from '@/lib/inscricoes/consultas'
+import { carregarInscrito } from '@/lib/inscricoes/inscrito'
 import {
   type ArquivoSnapshot,
   type CampoFormulario,
@@ -81,8 +81,19 @@ export async function enviarInscricao(
     return { ok: false, erro: 'Este formulário não está mais disponível.' }
   }
 
+  // Quem está sendo inscrito: o titular da conta ou um dependente menor. A
+  // consulta é filtrada pela conta — o id de um dependente de outra família não
+  // serve — e a idade é revalidada (a modalidade é só para menores de 18).
+  const resolvido = await carregarInscrito(atleta, form.get('para'))
+  if (!resolvido.ok) return { ok: false, erro: resolvido.erro }
+  const inscrito = resolvido.inscrito
+
   const inscritos = await inscritosNoEvento(evento)
-  const existentes = await inscricoesDoAtletaNoEvento(evento.id, atleta.id)
+  const existentes = await inscricoesDoInscritoNoEvento(
+    evento.id,
+    atleta.id,
+    inscrito.dependenteId,
+  )
   const estado = estadoInscricao(evento as EventoParaInscricao, {
     temFormulario: true,
     inscritos,
@@ -91,6 +102,8 @@ export async function enviarInscricao(
   })
 
   if (!estado.podeInscrever) return { ok: false, erro: estado.detalhe }
+
+  const payload = await getPayloadClient()
 
   let respostas: Respostas
   let aceitos: string[]
@@ -114,10 +127,11 @@ export async function enviarInscricao(
     (formulario.campos ?? []) as CampoFormulario[],
   )
 
-  // Dados da conta são a fonte da verdade para nome, e-mail, sexo, nascimento
-  // e idade. O corpo da requisição pode trazer outro valor; aqui ele é trocado
-  // pelo dado do cadastro antes de qualquer validação.
-  respostas = aplicarDadosDoCadastro(campos, respostas, atleta, evento.dataInicio)
+  // Os dados do inscrito são a fonte da verdade para nome, e-mail, sexo,
+  // nascimento e idade. Para um dependente, o nome/nascimento/sexo são do menor
+  // e o contato é do responsável. O corpo da requisição pode trazer outro valor;
+  // aqui ele é trocado pelo cadastro antes de qualquer validação.
+  respostas = aplicarDadosDoCadastro(campos, respostas, inscrito, evento.dataInicio)
 
   // ------------------------------------------------------------- arquivos
   // O navegador manda cada arquivo em `arquivo:<nome do campo>`. Antes de validar
@@ -171,13 +185,44 @@ export async function enviarInscricao(
   }
 
   // ---------------------------------------------------------------- menores
-  const idade = idadeEm(atleta.dataNascimento)
-  const menor = ehMenorDeIdade(atleta.dataNascimento)
+  const idade = inscrito.idade
+  const menor = inscrito.menor
+  // O responsável é o titular da conta quando ela é de um adulto. Se a conta é
+  // de um menor (pais que cadastraram o filho, caso permitido), os dados do
+  // responsável precisam ser informados à mão — não dá para reaproveitar o
+  // cadastro da criança.
+  const usarResponsavelDaConta = inscrito.ehDependente && !inscrito.contaMenor
   const responsavel = {
-    nome: String(form.get('responsavelNome') ?? '').trim(),
-    parentesco: String(form.get('responsavelParentesco') ?? '').trim(),
-    telefone: String(form.get('responsavelTelefone') ?? '').replace(/\D/g, ''),
+    nome:
+      String(form.get('responsavelNome') ?? '').trim() ||
+      (usarResponsavelDaConta ? atleta.nome : ''),
+    parentesco:
+      String(form.get('responsavelParentesco') ?? '').trim() ||
+      (inscrito.ehDependente ? (inscrito.parentesco ?? '') : ''),
+    telefone:
+      String(form.get('responsavelTelefone') ?? '').replace(/\D/g, '') ||
+      (usarResponsavelDaConta ? (atleta.telefone ?? '').replace(/\D/g, '') : ''),
     cpf: normalizarCpf(String(form.get('responsavelCpf') ?? '')),
+  }
+
+  // O CPF do responsável nunca volta ao navegador. Quando a conta é adulta, o
+  // servidor resolve o CPF do próprio cadastro (cifrado) e o grava na prova.
+  if (menor && !responsavel.cpf && usarResponsavelDaConta) {
+    try {
+      const conta = await payload.findByID({
+        collection: 'atletas',
+        id: atleta.id,
+        depth: 0,
+        showHiddenFields: true,
+        overrideAccess: true,
+      })
+      const bruto = conta?.cpf
+      if (typeof bruto === 'string' && bruto) {
+        responsavel.cpf = normalizarCpf(ehCifrado(bruto) ? decifrar(bruto) : bruto)
+      }
+    } catch {
+      // Sem o CPF da conta, a validação abaixo pede o preenchimento manual.
+    }
   }
 
   if (menor) {
@@ -212,7 +257,6 @@ export async function enviarInscricao(
   )
 
   // ------------------------------------------------------ snapshot + cifra
-  const payload = await getPayloadClient()
   const respostasSnapshot = montarSnapshot(campos, validacao.valores)
 
   // ------------------------------------------------- categorias de idade
@@ -382,8 +426,10 @@ export async function enviarInscricao(
         status: 'recebida',
         respostas: snapshot,
         consentimentos: provas,
+        inscritoNome: inscrito.nome,
         menorDeIdade: menor,
         idadeNaInscricao: idade,
+        ...(inscrito.dependenteId != null ? { dependente: inscrito.dependenteId } : {}),
         ...(menor
           ? {
               responsavel: {
@@ -422,7 +468,8 @@ export async function enviarInscricao(
 
     // Conta antiga sem sexo: a primeira inscrição que pedir o dado completa a
     // conta. Depois disso o campo fica travado e as próximas já vêm preenchidas.
-    if (!atleta.sexo) {
+    // A inscrição de um dependente não altera o sexo da conta.
+    if (!inscrito.ehDependente && !atleta.sexo) {
       const sexo = sexoDaResposta(campos, validacao.valores)
       if (sexo) {
         try {
@@ -446,6 +493,15 @@ export async function enviarInscricao(
       await enviarConfirmacaoInscricao({
         atleta,
         evento,
+        ...(inscrito.ehDependente
+          ? {
+              inscrito: {
+                dataNascimento: inscrito.dataNascimento,
+                dependente: true,
+                nome: inscrito.nome,
+              },
+            }
+          : {}),
         inscricao: criada.inscricao,
         payload,
         respostas: criada.exibicao,
@@ -456,6 +512,9 @@ export async function enviarInscricao(
         anexos: criada.anexos,
         atleta,
         evento,
+        ...(inscrito.ehDependente
+          ? { inscrito: { dependente: true, nome: inscrito.nome } }
+          : {}),
         inscricao: criada.inscricao,
         payload,
         respostas: criada.exibicao,

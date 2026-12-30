@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server'
 import { atletaAtual } from '@/lib/atleta/sessao'
 import { gerarComprovanteInscricao } from '@/lib/inscricoes/comprovante-inscricao'
+import { dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
 import type { RespostaSnapshot } from '@/lib/inscricoes/validacao'
 import { getConfiguracoes, getPayloadClient } from '@/lib/payload'
 import { limitar } from '@/lib/rate-limit'
@@ -60,7 +61,26 @@ export async function GET(req: NextRequest, { params }: Props) {
     : []
 
   const config = await getConfiguracoes()
-  const pdf = await gerarComprovanteInscricao({ atleta, config, evento, inscricao, respostas })
+  const dependente =
+    typeof inscricao.dependente === 'object' ? inscricao.dependente : null
+  const pdf = await gerarComprovanteInscricao({
+    atleta,
+    config,
+    evento,
+    ...(dependenteIdDaInscricao(inscricao) != null
+      ? {
+          inscrito: {
+            ...(dependente?.dataNascimento
+              ? { dataNascimento: dependente.dataNascimento }
+              : {}),
+            dependente: true,
+            nome: nomeDoInscrito(inscricao),
+          },
+        }
+      : {}),
+    inscricao,
+    respostas,
+  })
 
   const nome = `comprovante-inscricao-${inscricao.protocolo}.pdf`
   const baixar = req.nextUrl.searchParams.get('baixar') === '1'
