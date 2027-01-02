@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { atletaAtual } from '@/lib/atleta/sessao'
-import { mercadoPagoConfigurado } from '@/lib/mercadopago/cliente'
+import { mercadoPagoConfigurado, urlDoSite } from '@/lib/mercadopago/cliente'
 import { CobrancaIndisponivel, cobrarParcela } from '@/lib/mercadopago/cobranca'
 import { limitar } from '@/lib/rate-limit'
 
@@ -8,8 +8,10 @@ export const dynamic = 'force-dynamic'
 
 type Props = { params: Promise<{ id: string; parcela: string }> }
 
-const voltar = (request: NextRequest, caminho: string) =>
-  Response.redirect(new URL(caminho, request.nextUrl.origin), 303)
+// Atrás do proxy, request.nextUrl.origin é o endereço interno do container
+// (0.0.0.0:3000); o endereço público vem de NEXT_PUBLIC_SERVER_URL.
+const voltar = (_request: NextRequest, caminho: string) =>
+  Response.redirect(new URL(caminho, urlDoSite()), 303)
 
 /**
  * "Pagar com Mercado Pago" de uma parcela: cria a preferência do Checkout Pro
