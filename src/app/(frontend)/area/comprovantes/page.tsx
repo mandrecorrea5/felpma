@@ -16,6 +16,7 @@ import {
 } from '@/lib/inscricoes/comprovante'
 import { inscricoesDoAtleta } from '@/lib/inscricoes/consultas'
 import { dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
+import { eventosPagosOnline } from '@/lib/mercadopago/consultas'
 import { enviarComprovante } from './actions'
 
 export const metadata: Metadata = { title: 'Comprovantes', robots: { index: false } }
@@ -32,9 +33,10 @@ export default async function ComprovantesPage({ searchParams }: Props) {
   const atleta = await exigirAtleta('/area/comprovantes')
   const sp = await searchParams
 
-  const [inscricoes, comprovantes] = await Promise.all([
+  const [inscricoes, comprovantes, pagosOnline] = await Promise.all([
     inscricoesDoAtleta(atleta.id),
     comprovantesDoAtleta(atleta.id),
+    eventosPagosOnline(atleta.id),
   ])
 
   // Inscrição cancelada não recebe pagamento novo; o histórico continua no detalhe.
@@ -82,7 +84,10 @@ export default async function ComprovantesPage({ searchParams }: Props) {
     eventoCobraInscricao(grupo.evento),
   )
   const eventosDispensados = eventosComTaxa.filter(([, grupo]) => eventoDispensado(grupo))
-  const eventosParaComprovante = eventosComTaxa.filter(([, grupo]) => !eventoDispensado(grupo))
+  // Taxa paga pelo Mercado Pago: confirmada automaticamente, não pede comprovante.
+  const eventosParaComprovante = eventosComTaxa.filter(
+    ([chave, grupo]) => !eventoDispensado(grupo) && !pagosOnline.has(chave),
+  )
 
   const eventosPendentes = eventosParaComprovante.filter(([chave, grupo]) =>
     grupo.inscricoes.some((inscricao) =>

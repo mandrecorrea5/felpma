@@ -61,9 +61,12 @@ export const estaPendenteDeComprovante = (
   inscricao: Pick<Inscricao, 'comprovanteDispensado' | 'status'>,
   comprovantes: Comprovante[] | undefined,
   evento?: { valorInscricao?: null | number } | null,
+  /** Taxa paga e conciliada pelo Mercado Pago (ver `eventosPagosOnline`). */
+  pagoOnline = false,
 ): boolean => {
   if (!statusTemPendenciaDeComprovante(inscricao.status)) return false
   if (comprovanteFoiDispensado(inscricao)) return false
+  if (pagoOnline) return false
   // Evento gratuito não cobra comprovante de ninguém.
   if (evento !== undefined && !eventoCobraInscricao(evento)) return false
   return !comprovantes || comprovantes.length === 0

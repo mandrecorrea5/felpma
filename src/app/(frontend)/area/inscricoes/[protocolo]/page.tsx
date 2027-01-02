@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { EventoGA } from '@/components/analytics/EventoGA'
 import { PageHero } from '@/components/ui'
+import { AvisoMercadoPago, BotaoPagarComMercadoPago } from '@/components/PagarComMercadoPago'
 import { Icon } from '@/components/Icon'
 import { exigirAtleta } from '@/lib/atleta/guarda'
 import { labelOf, STATUS_INSCRICAO } from '@/lib/constants'
@@ -29,6 +30,10 @@ import {
   estaPendenteDeComprovante,
 } from '@/lib/inscricoes/comprovante'
 import { dependenteIdDaInscricao, nomeDoInscrito } from '@/lib/inscricoes/inscrito'
+import { mercadoPagoConfigurado } from '@/lib/mercadopago/cliente'
+import { pagoOnlineNoEvento } from '@/lib/mercadopago/consultas'
+import { inscricaoPodePagarOnline } from '@/lib/mercadopago/regras'
+import { tratarRetornoMercadoPago } from '@/lib/mercadopago/retorno'
 import { getPayloadClient } from '@/lib/payload'
 import { cancelarInscricao } from './actions'
 
@@ -37,7 +42,14 @@ export const dynamic = 'force-dynamic'
 
 type Props = {
   params: Promise<{ protocolo: string }>
-  searchParams: Promise<{ cancelada?: string; enviada?: string; erro?: string }>
+  searchParams: Promise<{
+    cancelada?: string
+    collection_id?: string
+    enviada?: string
+    erro?: string
+    mp?: string
+    payment_id?: string
+  }>
 }
 
 type Snapshot = {
@@ -103,7 +115,20 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
   const comprovantes = evento
     ? await comprovantesDoEvento(atleta.id, evento.id)
     : []
-  const pendenteComprovante = estaPendenteDeComprovante(inscricao, comprovantes, evento)
+  // Volta do Checkout Pro: confere o pagamento na API (dá baixa mesmo sem webhook).
+  const retornoMP = await tratarRetornoMercadoPago(
+    sp,
+    (ref) => ref.tipo === 'inscricao' && ref.atletaId === atleta.id && ref.eventoId === evento?.id,
+  )
+  // Pagamento aprovado pelo Mercado Pago (Pix, cartão ou boleto) quita a taxa do
+  // atleta na competição, como um comprovante — sem envio de arquivo.
+  const pagoOnline = evento ? await pagoOnlineNoEvento(atleta.id, evento.id) : false
+  const pendenteComprovante = estaPendenteDeComprovante(
+    inscricao,
+    comprovantes,
+    evento,
+    pagoOnline,
+  )
   // Peso no padrão do site: "95 kg" em vez de "Sub-20, Adulto e Master — 95 kg".
   const categoriaPeso = rotuloCategoriaPeso(categoriaPesoDaInscricao(inscricao)) || null
   // Cursos e eventos podem não pedir categoria de peso: nesse caso não há o
@@ -114,6 +139,10 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
     rotulo?: null | string
   }[]
   const exigeCategoriaPeso = camposDoFormulario.some((campo) => ehCategoriaPeso(campo))
+  const podePagarOnline =
+    mercadoPagoConfigurado() &&
+    inscricaoPodePagarOnline({ evento, formulario, inscricao, jaPagoOnline: pagoOnline })
+  const acaoPagarOnline = `/area/inscricoes/${encodeURIComponent(inscricao.protocolo)}/mercadopago`
   const mostrarCategoriaPeso = Boolean(categoriaPeso) || exigeCategoriaPeso
   // Dá para adicionar outra categoria de idade? Depende da janela do evento, do
   // limite do formulário e de já não ter estourado as inscrições. A regra é a
@@ -208,6 +237,7 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
       </PageHero>
 
       <div className="container section" style={{ display: 'grid', gap: 28, maxWidth: 820 }}>
+        <AvisoMercadoPago situacao={retornoMP} />
         {/*
           Conversão principal do site (GA4). `protocolo` fica só na chave de
           deduplicação: ele identifica o titular e não vai como parâmetro — vai
@@ -278,15 +308,22 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
             style={{ display: 'grid', gap: 10 }}
           >
             <div>
-              <strong>Inscrição pendente de comprovante.</strong> Falta o envio do comprovante de
-              pagamento. A inscrição fica pendente até a federação receber o comprovante.
+              <strong>Inscrição pendente de pagamento.</strong>{' '}
+              {podePagarOnline
+                ? 'Pague pelo Mercado Pago (confirmação automática) ou envie o comprovante do Pix.'
+                : 'Falta o envio do comprovante de pagamento. A inscrição fica pendente até a federação receber o comprovante.'}
             </div>
-            <div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              {podePagarOnline ? (
+                <a href="#comprovantes" className="btn btn--sm btn--azul">
+                  Pagar agora
+                </a>
+              ) : null}
               <Link
                 href={`/area/comprovantes?inscricao=${inscricao.protocolo}`}
                 className="btn btn--sm btn--vermelho"
               >
-                Enviar comprovante agora
+                {podePagarOnline ? 'Enviar comprovante do Pix' : 'Enviar comprovante agora'}
               </Link>
             </div>
           </div>
@@ -403,13 +440,19 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
 
         <section aria-labelledby="comprovantes">
           <h2 id="comprovantes" style={{ fontSize: 20 }}>
-            Comprovante de pagamento
+            Pagamento da taxa
           </h2>
           <div className="card card--pad" style={{ marginTop: 12, display: 'grid', gap: 14 }}>
             {inscricao.comprovanteDispensado ? (
               <div className="alerta alerta--ok" role="status" style={{ margin: 0 }}>
                 <strong>Comprovante dispensado pela federação.</strong> Esta inscrição foi liberada
                 sem o comprovante de pagamento — não é preciso enviar nada.
+              </div>
+            ) : pagoOnline ? (
+              <div className="alerta alerta--ok" role="status" style={{ margin: 0 }}>
+                <strong>Taxa paga pelo Mercado Pago.</strong> O pagamento foi confirmado
+                automaticamente e vale por todas as suas inscrições nesta competição — não é
+                preciso enviar comprovante.
               </div>
             ) : pendenteComprovante ? (
               <div className="alerta alerta--erro" role="status" style={{ margin: 0 }}>
@@ -443,7 +486,9 @@ export default async function InscricaoPage({ params, searchParams }: Props) {
               </div>
             )}
 
-            {inscricao.status !== 'cancelada' && !inscricao.comprovanteDispensado ? (
+            {podePagarOnline ? <BotaoPagarComMercadoPago acao={acaoPagarOnline} /> : null}
+
+            {inscricao.status !== 'cancelada' && !inscricao.comprovanteDispensado && !pagoOnline ? (
               <div>
                 <Link
                   href={`/area/comprovantes?inscricao=${inscricao.protocolo}`}

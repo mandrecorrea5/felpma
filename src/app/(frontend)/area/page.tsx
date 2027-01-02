@@ -18,6 +18,7 @@ import { filiacoesDaConta, getConfigFiliacao, pessoasFiliaveisDaConta } from '@/
 import { rotuloPagamentoFiliacao, rotuloTipoFiliacao } from '@/lib/filiacao/constantes'
 import { rotuloSituacao, situacaoDaFiliacao, tomSituacao } from '@/lib/filiacao/estado'
 import { idDoRelacionamento } from '@/lib/filiacao/pessoas'
+import { eventosPagosOnline } from '@/lib/mercadopago/consultas'
 import { sairAction } from './actions'
 
 export const metadata: Metadata = { title: 'Área do atleta' }
@@ -41,13 +42,23 @@ export default async function AreaPage({ searchParams }: Props) {
     retomar ? `/area?retomar=${encodeURIComponent(retomar)}` : '/area',
   )
   const painel = await painelDoAtleta(atleta)
-  const comprovantes = await comprovantesDoAtleta(atleta.id)
+  const [comprovantes, pagosOnline] = await Promise.all([
+    comprovantesDoAtleta(atleta.id),
+    eventosPagosOnline(atleta.id),
+  ])
+  const pagoOnline = (inscricao: (typeof painel.inscricoes)[number]) =>
+    pagosOnline.has(String(eventoDaInscricao(inscricao) ?? ''))
   const comprovantesDoEvento = (inscricao: (typeof painel.inscricoes)[number]) =>
     comprovantes.get(String(eventoDaInscricao(inscricao) ?? ''))
   const eventoDa = (inscricao: (typeof painel.inscricoes)[number]) =>
     typeof inscricao.evento === 'object' ? inscricao.evento : undefined
   const pendentes = painel.inscricoes.filter((inscricao) =>
-    estaPendenteDeComprovante(inscricao, comprovantesDoEvento(inscricao), eventoDa(inscricao)),
+    estaPendenteDeComprovante(
+      inscricao,
+      comprovantesDoEvento(inscricao),
+      eventoDa(inscricao),
+      pagoOnline(inscricao),
+    ),
   )
 
   // Filiação: o titular e os dependentes compartilham a mesma área. A seção
@@ -396,6 +407,7 @@ export default async function AreaPage({ searchParams }: Props) {
                   i,
                   comprovantesDoEvento(i),
                   evento ?? undefined,
+                  pagoOnline(i),
                 )
                 const dependenteId = dependenteIdDaInscricao(i)
                 const para = nomeDoInscrito(i)

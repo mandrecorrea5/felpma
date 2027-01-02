@@ -18,6 +18,7 @@ import { ValoresFiliacao } from './collections/ValoresFiliacao'
 import { FormulariosInscricao } from './collections/FormulariosInscricao'
 import { Inscricoes } from './collections/Inscricoes'
 import { ArquivosInscricao } from './collections/ArquivosInscricao'
+import { PagamentosMercadoPago } from './collections/PagamentosMercadoPago'
 import { Media } from './collections/Media'
 import { Documentos } from './collections/Documentos'
 import { Noticias } from './collections/Noticias'
@@ -92,6 +93,7 @@ export default buildConfig({
     FormulariosInscricao,
     Inscricoes,
     ArquivosInscricao,
+    PagamentosMercadoPago,
   ],
   globals: [Home, Filiacao, ConfigFiliacao, Federacao, Configuracoes],
   // Resend por variáveis de ambiente. Sem credenciais, em dev o link sai no

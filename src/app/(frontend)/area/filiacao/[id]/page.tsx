@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { BotaoCopiar } from '@/components/BotaoCopiar'
 import { FormularioAcao } from '@/components/area/FormularioAcao'
 import { QrPix } from '@/components/filiacao/QrPix'
+import { AvisoMercadoPago, BotaoPagarComMercadoPago } from '@/components/PagarComMercadoPago'
 import { PageHero } from '@/components/ui'
 import { exigirAtleta } from '@/lib/atleta/guarda'
 import {
@@ -26,6 +27,9 @@ import {
   tomSituacaoParcela,
 } from '@/lib/filiacao/estado'
 import { dataCurta, dataHora } from '@/lib/format'
+import { mercadoPagoConfigurado } from '@/lib/mercadopago/cliente'
+import { MAX_PARCELAS_CARTAO_ANUIDADE } from '@/lib/mercadopago/cobranca'
+import { tratarRetornoMercadoPago } from '@/lib/mercadopago/retorno'
 import { enviarComprovanteFiliacaoAction } from '../actions'
 
 export const metadata: Metadata = {
@@ -34,7 +38,10 @@ export const metadata: Metadata = {
 }
 export const dynamic = 'force-dynamic'
 
-type Props = { params: Promise<{ id: string }> }
+type Props = {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ collection_id?: string; mp?: string; payment_id?: string }>
+}
 
 const brl = (valor: number): string =>
   valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -70,8 +77,9 @@ const mensagemDaSituacao = (
   }
 }
 
-export default async function FiliacaoDetalhePage({ params }: Props) {
+export default async function FiliacaoDetalhePage({ params, searchParams }: Props) {
   const { id } = await params
+  const sp = await searchParams
   const filiacaoId = Number(id)
   if (!Number.isInteger(filiacaoId) || filiacaoId <= 0) notFound()
 
@@ -80,6 +88,18 @@ export default async function FiliacaoDetalhePage({ params }: Props) {
   if (!filiacao) notFound()
 
   const config = await getConfigFiliacao()
+  // Volta do Checkout Pro: confere o pagamento na API antes de ler as parcelas,
+  // para a parcela já aparecer paga (o webhook não chega em localhost).
+  const idsDasParcelas = sp.mp
+    ? new Set((await parcelasDaFiliacao(filiacao.id)).map((p) => p.id))
+    : new Set<number>()
+  const retornoMP = await tratarRetornoMercadoPago(
+    sp,
+    (ref) =>
+      (ref.tipo === 'parcela-filiacao' && idsDasParcelas.has(ref.parcelaId)) ||
+      (ref.tipo === 'anuidade-filiacao' && ref.filiacaoId === filiacao.id),
+  )
+  const pagamentoOnline = mercadoPagoConfigurado()
   const parcelas = await parcelasDaFiliacao(filiacao.id)
   const situacao = situacaoDaFiliacao(filiacao)
   const pessoa = typeof filiacao.pessoa === 'object' ? filiacao.pessoa : null
@@ -95,6 +115,12 @@ export default async function FiliacaoDetalhePage({ params }: Props) {
   const pagamentoResolvido = isento || todasPagas
   const primeiraPendenteId =
     parcelas.find((parcela) => parcela.status === 'pendente')?.id ?? null
+  // Anuidade de uma vez no cartão (até 3x no Mercado Pago): soma das pendentes.
+  const pendentes = parcelas.filter(
+    (parcela) => parcela.status === 'pendente' && Number(parcela.valor ?? 0) > 0,
+  )
+  const saldoPendente =
+    pendentes.reduce((soma, parcela) => soma + Math.round(Number(parcela.valor) * 100), 0) / 100
 
   return (
     <>
@@ -113,6 +139,7 @@ export default async function FiliacaoDetalhePage({ params }: Props) {
       />
 
       <div className="container section" style={{ display: 'grid', gap: 28, maxWidth: 860 }}>
+        <AvisoMercadoPago situacao={retornoMP} />
         <div className="alerta alerta--ok" role="status">
           <span className={`status ${tomSituacao(situacao)}`}>{rotuloSituacao(situacao)}</span>{' '}
           {mensagemDaSituacao(situacao, filiacao.motivoRejeicao, pagamentoResolvido)}
@@ -242,6 +269,38 @@ export default async function FiliacaoDetalhePage({ params }: Props) {
                   · {config.textoPagamento}
                 </p>
 
+                {pagamentoOnline && pendentes.length > 0 ? (
+                  <div
+                    className="card card--pad"
+                    style={{ display: 'grid', gap: 10, margin: 0 }}
+                  >
+                    <h3 style={{ fontSize: 17, margin: 0 }}>
+                      {pendentes.length < totalParcelas
+                        ? `Pagar o saldo de uma vez: ${brl(saldoPendente)}`
+                        : `Pagar a anuidade de uma vez: ${brl(saldoPendente)}`}
+                    </h3>
+                    <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+                      Parcele em até {MAX_PARCELAS_CARTAO_ANUIDADE}x no cartão de crédito pelo
+                      Mercado Pago (juros do parcelamento, se houver, são informados no checkout)
+                      ou pague à vista com Pix, cartão ou boleto.
+                      {pendentes.length > 1
+                        ? ' Todas as parcelas pendentes ficam pagas juntas.'
+                        : ''}
+                    </p>
+                    <BotaoPagarComMercadoPago
+                      acao={`/area/filiacao/${filiacao.id}/mercadopago`}
+                      rotulo={`Pagar no cartão em até ${MAX_PARCELAS_CARTAO_ANUIDADE}x`}
+                      ajuda="A confirmação é automática — não é preciso enviar comprovante."
+                    />
+                  </div>
+                ) : null}
+
+                {pagamentoOnline && pendentes.length > 0 && totalParcelas > 1 ? (
+                  <p className="pagamento__rotulo" style={{ margin: 0 }}>
+                    Ou pague parcela por parcela
+                  </p>
+                ) : null}
+
                 <div style={{ display: 'grid', gap: 14 }}>
                   {parcelas.map((parcela) => {
                     const situacaoParcela = situacaoDaParcela(parcela)
@@ -302,6 +361,19 @@ export default async function FiliacaoDetalhePage({ params }: Props) {
                               {aberta ? 'Pagar esta parcela' : 'Abrir opções de pagamento'}
                             </summary>
                             <div style={{ display: 'grid', gap: 16, marginTop: 12 }}>
+                              {pagamentoOnline ? (
+                                <BotaoPagarComMercadoPago
+                                  acao={`/area/filiacao/${filiacao.id}/parcelas/${parcela.id}/mercadopago`}
+                                  rotulo="Pagar esta parcela com Mercado Pago"
+                                  ajuda="À vista: Pix, cartão ou boleto. A confirmação é automática."
+                                  contorno
+                                />
+                              ) : null}
+                              {pagamentoOnline && pix ? (
+                                <p className="pagamento__rotulo" style={{ margin: 0 }}>
+                                  Ou pague pelo Pix e envie o comprovante
+                                </p>
+                              ) : null}
                               {pix ? (
                                 <>
                                   <div

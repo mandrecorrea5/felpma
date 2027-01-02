@@ -47,6 +47,11 @@ services:
       # Caixa que recebe as mensagens do formulário de contato (com Reply-To do
       # visitante). Sem a variável, cai no padrão da federação.
       EMAIL_CONTATO: ${EMAIL_CONTATO:-contato@felpma.com.br}
+      # Mercado Pago (Checkout Pro). Sem MP_ACCESS_TOKEN o botão "Pagar com
+      # Mercado Pago" fica oculto e vale só o Pix manual + comprovante. Runtime:
+      # mudar exige só restart do container, não rebuild.
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
+      MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
       # Carteirinha virtual: segredo do QR de verificação (opcional; cai no
       # PAYLOAD_SECRET) e credenciais dos wallets — sem elas os botões do
       # Apple/Google Wallet ficam ocultos e o PDF/QR continua funcionando.

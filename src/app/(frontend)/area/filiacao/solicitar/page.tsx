@@ -25,6 +25,7 @@ import { dataCurta } from '@/lib/format'
 import { getPayloadClient } from '@/lib/payload'
 import type { Dependente, Pessoa } from '@/payload-types'
 import { solicitarFiliacaoAction } from '../actions'
+import { mercadoPagoConfigurado } from '@/lib/mercadopago/cliente'
 
 export const metadata: Metadata = {
   title: 'Solicitar filiação',
@@ -205,12 +206,17 @@ export default async function SolicitarFiliacaoPage({ searchParams }: Props) {
       }))
     : []
 
+  const pagamentoOnline = mercadoPagoConfigurado()
   const introPagamento =
     tipo === 'arbitro' || valor <= 0
       ? 'Este registro não tem pagamento. A secretaria vai analisar seus dados.'
-      : podeParcelar
-        ? 'Depois você recebe o QR Pix de cada parcela e envia o comprovante parcela por parcela.'
-        : 'Depois você recebe o QR Pix para pagar à vista.'
+      : pagamentoOnline
+        ? podeParcelar
+          ? 'Depois você escolhe: pagar a anuidade no cartão em até 3x pelo Mercado Pago, ou parcela por parcela (Pix ou Mercado Pago).'
+          : 'Depois você paga pelo Mercado Pago (cartão em até 3x, Pix ou boleto) ou pelo QR Pix.'
+        : podeParcelar
+          ? 'Depois você recebe o QR Pix de cada parcela e envia o comprovante parcela por parcela.'
+          : 'Depois você recebe o QR Pix para pagar à vista.'
 
   return (
     <>
@@ -378,9 +384,13 @@ export default async function SolicitarFiliacaoPage({ searchParams }: Props) {
               <p className="muted" style={{ margin: 0, fontSize: 14 }}>
                 {tipo === 'arbitro' || valor <= 0
                   ? 'Este registro não tem pagamento. A secretaria vai analisar seus dados.'
-                  : podeParcelar
-                    ? 'Depois de enviar, você verá o QR Pix de cada parcela e poderá enviar o comprovante de cada uma.'
-                    : 'Depois de enviar, você verá o QR Pix (pagamento à vista) e poderá enviar o comprovante.'}
+                  : pagamentoOnline
+                    ? podeParcelar
+                      ? 'Depois de enviar, você pode pagar a anuidade no cartão em até 3x pelo Mercado Pago (confirmação automática) ou cada parcela pelo Pix/Mercado Pago.'
+                      : 'Depois de enviar, você pode pagar pelo Mercado Pago (cartão em até 3x, Pix ou boleto, com confirmação automática) ou pelo QR Pix com envio do comprovante.'
+                    : podeParcelar
+                      ? 'Depois de enviar, você verá o QR Pix de cada parcela e poderá enviar o comprovante de cada uma.'
+                      : 'Depois de enviar, você verá o QR Pix (pagamento à vista) e poderá enviar o comprovante.'}
               </p>
             </FormularioAcao>
           </div>

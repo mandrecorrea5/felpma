@@ -93,6 +93,7 @@ export interface Config {
     'formularios-inscricao': FormularioInscricao;
     inscricoes: Inscricao;
     'arquivos-inscricao': ArquivoInscricao;
+    'pagamentos-mercadopago': PagamentoMercadoPago;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -149,6 +150,7 @@ export interface Config {
     'formularios-inscricao': FormulariosInscricaoSelect<false> | FormulariosInscricaoSelect<true>;
     inscricoes: InscricoesSelect<false> | InscricoesSelect<true>;
     'arquivos-inscricao': ArquivosInscricaoSelect<false> | ArquivosInscricaoSelect<true>;
+    'pagamentos-mercadopago': PagamentosMercadopagoSelect<false> | PagamentosMercadopagoSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -1807,7 +1809,7 @@ export interface Inscricao {
   };
   menorDeIdade?: boolean | null;
   /**
-   * Calculado automaticamente: "Pendente" quando a inscrição está ativa e não tem comprovante de pagamento; "Enviado" quando já tem; "Dispensado" quando o painel liberou a inscrição sem comprovante; "—" quando a inscrição está encerrada ou o evento não cobra taxa. Não é uma coluna do banco.
+   * Calculado automaticamente: "Pendente" quando a inscrição está ativa e não tem comprovante de pagamento; "Enviado" quando já tem; "Pago (Mercado Pago)" quando a taxa foi paga e confirmada pelo Mercado Pago; "Dispensado" quando o painel liberou a inscrição sem comprovante; "—" quando a inscrição está encerrada ou o evento não cobra taxa. Não é uma coluna do banco.
    */
   situacaoComprovante?: string | null;
   /**
@@ -1873,6 +1875,46 @@ export interface ArquivoInscricao {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * Pagamentos feitos pelo botão "Pagar com Mercado Pago". Preenchido automaticamente pelo webhook; a parcela ou a inscrição é quitada sozinha quando o status fica Aprovado.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pagamentos-mercadopago".
+ */
+export interface PagamentoMercadoPago {
+  id: number;
+  descricao: string;
+  paymentId: string;
+  externalReference: string;
+  tipo: 'parcela-filiacao' | 'anuidade-filiacao' | 'inscricao';
+  status:
+    | 'approved'
+    | 'pending'
+    | 'in_process'
+    | 'authorized'
+    | 'in_mediation'
+    | 'rejected'
+    | 'cancelled'
+    | 'refunded'
+    | 'charged_back';
+  statusDetalhe?: string | null;
+  /**
+   * Marcado quando o pagamento foi aprovado com o valor e a moeda cobrados. Aprovado com valor divergente fica desmarcado e não quita a parcela nem a inscrição — confira manualmente.
+   */
+  quitou?: boolean | null;
+  valor?: number | null;
+  metodo?: string | null;
+  aprovadoEm?: string | null;
+  filiacao?: (number | null) | Filiacao;
+  /**
+   * Na anuidade, as parcelas ficam na referência.
+   */
+  parcela?: (number | null) | ParcelaFiliacao;
+  atleta?: (number | null) | Atleta;
+  evento?: (number | null) | Competicao;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1997,6 +2039,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'arquivos-inscricao';
         value: number | ArquivoInscricao;
+      } | null)
+    | ({
+        relationTo: 'pagamentos-mercadopago';
+        value: number | PagamentoMercadoPago;
       } | null);
   globalSlug?: string | null;
   user:
@@ -2986,6 +3032,28 @@ export interface ArquivosInscricaoSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pagamentos-mercadopago_select".
+ */
+export interface PagamentosMercadopagoSelect<T extends boolean = true> {
+  descricao?: T;
+  paymentId?: T;
+  externalReference?: T;
+  tipo?: T;
+  status?: T;
+  statusDetalhe?: T;
+  quitou?: T;
+  valor?: T;
+  metodo?: T;
+  aprovadoEm?: T;
+  filiacao?: T;
+  parcela?: T;
+  atleta?: T;
+  evento?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

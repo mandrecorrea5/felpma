@@ -22,6 +22,7 @@ import * as migration_20261218_030313_filiacao from './20261218_030313_filiacao'
 import * as migration_20261229_215518_secretaria from './20261229_215518_secretaria';
 import * as migration_20261230_125816_parcelamento from './20261230_125816_parcelamento';
 import * as migration_20261230_125922_atleta_social_valor from './20261230_125922_atleta_social_valor';
+import * as migration_20270102_003447_pagamentos_mercadopago from './20270102_003447_pagamentos_mercadopago';
 
 export const migrations = [
   {
@@ -142,6 +143,11 @@ export const migrations = [
   {
     up: migration_20261230_125922_atleta_social_valor.up,
     down: migration_20261230_125922_atleta_social_valor.down,
-    name: '20261230_125922_atleta_social_valor'
+    name: '20261230_125922_atleta_social_valor',
+  },
+  {
+    up: migration_20270102_003447_pagamentos_mercadopago.up,
+    down: migration_20270102_003447_pagamentos_mercadopago.down,
+    name: '20270102_003447_pagamentos_mercadopago'
   },
 ];

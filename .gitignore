@@ -57,3 +57,5 @@ node_modules/
 /arquivos-filiacao
 *.xlsx
 /next-env.d.ts
+
+.mp-integrate-progress.md

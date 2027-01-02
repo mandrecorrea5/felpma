@@ -399,6 +399,27 @@ const calculaComprovantePendente: CollectionAfterReadHook = async ({ doc, req })
     return doc
   }
 
+  // Taxa paga pelo Mercado Pago (Pix, cartão ou boleto) e conciliada pelo
+  // webhook: quita todas as inscrições da conta no evento, sem arquivo.
+  if (eventoId != null && atletaId != null) {
+    const { totalDocs } = await req.payload.count({
+      collection: 'pagamentos-mercadopago',
+      where: {
+        and: [
+          { tipo: { equals: 'inscricao' } },
+          { atleta: { equals: atletaId } },
+          { evento: { equals: eventoId } },
+          { quitou: { equals: true } },
+        ],
+      },
+      overrideAccess: true,
+    })
+    if (totalDocs > 0) {
+      doc.situacaoComprovante = 'Pago (Mercado Pago)'
+      return doc
+    }
+  }
+
   // O comprovante é do atleta na competição: qualquer arquivo dele naquele
   // evento quita todas as inscrições. A consulta pela inscrição cobre os
   // arquivos gravados antes do campo `evento` existir.
@@ -782,7 +803,7 @@ export const Inscricoes: CollectionConfig = {
         position: 'sidebar',
         readOnly: true,
         description:
-          'Calculado automaticamente: "Pendente" quando a inscrição está ativa e não tem comprovante de pagamento; "Enviado" quando já tem; "Dispensado" quando o painel liberou a inscrição sem comprovante; "—" quando a inscrição está encerrada ou o evento não cobra taxa. Não é uma coluna do banco.',
+          'Calculado automaticamente: "Pendente" quando a inscrição está ativa e não tem comprovante de pagamento; "Enviado" quando já tem; "Pago (Mercado Pago)" quando a taxa foi paga e confirmada pelo Mercado Pago; "Dispensado" quando o painel liberou a inscrição sem comprovante; "—" quando a inscrição está encerrada ou o evento não cobra taxa. Não é uma coluna do banco.',
       },
     },
     {
