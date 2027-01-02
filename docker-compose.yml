@@ -47,6 +47,19 @@ services:
       # Caixa que recebe as mensagens do formulário de contato (com Reply-To do
       # visitante). Sem a variável, cai no padrão da federação.
       EMAIL_CONTATO: ${EMAIL_CONTATO:-contato@felpma.com.br}
+      # Carteirinha virtual: segredo do QR de verificação (opcional; cai no
+      # PAYLOAD_SECRET) e credenciais dos wallets — sem elas os botões do
+      # Apple/Google Wallet ficam ocultos e o PDF/QR continua funcionando.
+      FILIACAO_VERIFICACAO_SECRET: ${FILIACAO_VERIFICACAO_SECRET:-}
+      APPLE_WALLET_PASS_TYPE_ID: ${APPLE_WALLET_PASS_TYPE_ID:-}
+      APPLE_WALLET_TEAM_ID: ${APPLE_WALLET_TEAM_ID:-}
+      APPLE_WALLET_SIGNER_CERT_PEM: ${APPLE_WALLET_SIGNER_CERT_PEM:-}
+      APPLE_WALLET_SIGNER_KEY_PEM: ${APPLE_WALLET_SIGNER_KEY_PEM:-}
+      APPLE_WALLET_SIGNER_KEY_PASSPHRASE: ${APPLE_WALLET_SIGNER_KEY_PASSPHRASE:-}
+      APPLE_WALLET_WWDR_PEM: ${APPLE_WALLET_WWDR_PEM:-}
+      GOOGLE_WALLET_ISSUER_ID: ${GOOGLE_WALLET_ISSUER_ID:-}
+      GOOGLE_WALLET_SERVICE_ACCOUNT_JSON: ${GOOGLE_WALLET_SERVICE_ACCOUNT_JSON:-}
+      GOOGLE_WALLET_CLASS_ID: ${GOOGLE_WALLET_CLASS_ID:-}
     ports:
       - '3000:3000'
     volumes:

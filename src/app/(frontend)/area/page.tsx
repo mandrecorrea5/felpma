@@ -65,6 +65,9 @@ export default async function AreaPage({ searchParams }: Props) {
   const temFiliacaoAtiva = minhasFiliacoes.some(
     (filiacao) => situacaoDaFiliacao(filiacao) === 'ativa',
   )
+  const temCarteirinhaAtiva = filiacoes.some(
+    (filiacao) => situacaoDaFiliacao(filiacao) === 'ativa',
+  )
 
   // Quem clicou em "Preencher" antes de entrar volta para cá: o formulário que
   // estava abrindo sobe para o topo da lista, já com o botão de continuar.
@@ -123,6 +126,7 @@ export default async function AreaPage({ searchParams }: Props) {
           ) : minhasFiliacoes.length > 0 ? (
             <span className="tag tag--cinza">Filiação em andamento</span>
           ) : null}
+          {temCarteirinhaAtiva ? <span className="tag">Carteirinha disponível</span> : null}
           {pendentes.length > 0 ? (
             <span className="tag tag--vermelho">
               {pendentes.length} com comprovante pendente
@@ -207,9 +211,24 @@ export default async function AreaPage({ searchParams }: Props) {
         ) : null}
 
         <section aria-labelledby="minha-filiacao">
-          <h2 id="minha-filiacao" className="eyebrow">
-            Minha filiação
-          </h2>
+          <div
+            style={{
+              alignItems: 'baseline',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 12,
+              justifyContent: 'space-between',
+            }}
+          >
+            <h2 id="minha-filiacao" className="eyebrow" style={{ margin: 0 }}>
+              Minha filiação
+            </h2>
+            {temCarteirinhaAtiva ? (
+              <Link href="/area/carteirinha" className="btn btn--sm btn--azul">
+                Abrir carteirinha
+              </Link>
+            ) : null}
+          </div>
           <div className="card card--pad" style={{ marginTop: 12 }}>
             {minhasFiliacoes.length > 0 ? (
               <>
@@ -474,6 +493,10 @@ export default async function AreaPage({ searchParams }: Props) {
             <Link href="/area/filiacao" className="tile">
               <span className="tile__titulo">Filiação</span>
               <span className="muted">Registro anual e anuidade</span>
+            </Link>
+            <Link href="/area/carteirinha" className="tile">
+              <span className="tile__titulo">Carteirinha</span>
+              <span className="muted">Carteira virtual, PDF e verificação</span>
             </Link>
             <Link href="/area/dependentes" className="tile">
               <span className="tile__titulo">Dependentes</span>

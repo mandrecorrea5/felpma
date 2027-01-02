@@ -10,6 +10,8 @@ spike descartável que validou o modelo no Payload/Postgres reais.
 > **Atualização 29/12/2026:** incluído o papel `secretaria` (acesso ao grupo Filiação, leitura em Cadastros/Inscrições, conteúdo e globais, e só o próprio usuário), com a migração `20261229_215518_secretaria` (enum de perfis + `pessoas.cpf` NOT NULL). A matriz de permissões e o painel da secretaria têm verificações próprias (`pnpm verificar:permissoes` e `pnpm e2e:secretaria`).
 >
 > **Atualização 30/12/2026:** parcelamento da anuidade em até 3x para **Atleta (regular)** e **Treinador**, com vencimentos mensais, Pix e comprovante por parcela e controle em **Filiação › Parcelas de filiação**; a filiação só pode ficar **Ativa** quando todas as parcelas estiverem pagas. **Atleta Social** virou modalidade própria (tarifa configurável, podendo ser gratuita) e não parcela. Migrações `20261230_125816_parcelamento` e `20261230_125922_atleta_social_valor` (dados).
+>
+> **Atualização 31/12/2026:** carteirinha virtual na área do atleta para filiação **Ativa** (titular e dependentes), com QR para verificação pública assinada em `/verificar-filiacao/<token>`, PDF em tamanho ID-1 e suporte condicional a Apple Wallet (`APPLE_WALLET_*`) e Google Wallet (`GOOGLE_WALLET_*`). A verificação pública nunca exibe CPF, nascimento, endereço ou e-mail.
 
 > **Aviso:** a parte de LGPD deste documento é orientação de engenharia para implementar
 > controles técnicos. Ela **não substitui** parecer jurídico nem a atuação do encarregado (DPO)

@@ -39,6 +39,8 @@ pnpm dev
 | Centros de Treinamento | `/centros`, `/centros/[slug]` | Centros (com mapa OpenStreetMap) |
 | Filiação | `/filiacao` | Filiação (global): perfis, documentos, FAQ + tabela de valores (quando publicada) e CTA para a área |
 | Filiação na área | `/area/filiacao` | Registro do titular e dos dependentes, QR Pix, comprovante e acompanhamento |
+| Carteirinha virtual | `/area/carteirinha` | Carteira do filiado ativo (titular e dependentes), PDF, QR e wallets |
+| Verificação de carteirinha | `/verificar-filiacao/[token]` | Confirmação pública do vínculo ativo (sem login) |
 | A Federação | `/federacao` | A Federação (global) + Diretoria |
 | Documentos | `/documentos` | Documentos (estatuto, regulamentos, editais…) |
 | Transparência | `/transparencia` | Documentos das categorias de prestação de contas, atas, convênios e estatuto |
@@ -369,6 +371,46 @@ não digitada. *Suspensa*, *Cancelada* e *Rejeitada* são status administrativos
 rejeitada ou cancelada na mesma temporada não pode ser recriada pelo site; a federação reabre
 pelo painel.
 
+### Carteirinha virtual
+
+Quando a filiação está **Ativa**, o atleta (ou o responsável por um dependente) abre
+`/area/carteirinha` e vê a carteira virtual do vínculo. A área do atleta ganhou o atalho
+**Carteirinha** e o botão **Abrir carteirinha**; se há mais de um vínculo ativo (titular e
+dependentes), cada um tem o seu cartão.
+
+O cartão mostra nome, iniciais, tipo (Atleta, Atleta Social, Treinador, Árbitro), categoria,
+temporada, registro, validade e clube/CT. O QR abre `/verificar-filiacao/<token>`, uma página
+pública que confirma o vínculo ativo com nome, registro, tipo, categoria, temporada, validade e
+clube — **sem CPF, nascimento, endereço ou e-mail**. O token é assinado (HMAC) com
+`FILIACAO_VERIFICACAO_SECRET` (fallback `PAYLOAD_SECRET`); trocar o segredo invalida QRs já
+emitidos. A página é `noindex` e não permite enumerar filiações.
+
+O botão **Baixar PDF** gera a carteirinha em tamanho ID-1 (85,6 × 54 mm), com autenticação da
+sessão do atleta; só o titular/responsável com filiação ativa consegue baixar. Filiação
+vencida, suspensa, cancelada ou em andamento não tem carteirinha; um QR válido para ela mostra
+que o vínculo não está ativo.
+
+![Carteirinha virtual de filiado](.docs/e2e-carteirinha.png)
+
+**Apple Wallet / Google Wallet.** Os botões aparecem quando as credenciais da federação estão
+configuradas; sem elas a carteira em PDF + QR continua igual. O código gera:
+
+- **Apple Wallet:** `.pkpass` assinado; configure `APPLE_WALLET_PASS_TYPE_ID`,
+  `APPLE_WALLET_TEAM_ID`, `APPLE_WALLET_SIGNER_CERT_PEM`, `APPLE_WALLET_SIGNER_KEY_PEM`,
+  `APPLE_WALLET_WWDR_PEM` e, se o certificado tiver senha, `APPLE_WALLET_SIGNER_KEY_PASSPHRASE`.
+  Requer Apple Developer Program, um Pass Type ID e o certificado intermediário WWDR da Apple.
+- **Google Wallet:** link “Salvar no Google Wallet” assinado; configure
+  `GOOGLE_WALLET_ISSUER_ID` e `GOOGLE_WALLET_SERVICE_ACCOUNT_JSON` (JSON ou base64 da conta de
+  serviço autorizada no Google Wallet Business Console). A classe e o objeto são criados pelo
+  próprio JWT no primeiro salvamento; `GOOGLE_WALLET_CLASS_ID` é opcional.
+- O `docker-compose.yml` já repassa essas variáveis ao site; os PEM/JSON podem ser base64 de uma
+  linha para caber no `.env`. `NEXT_PUBLIC_SERVER_URL` precisa ser o domínio público, pois o QR,
+  o logo do Google Wallet e o link de verificação usam esse endereço.
+
+O passe do wallet é um retrato do momento em que foi salvo; a **verificação pelo QR é a fonte
+de verdade** para saber se o vínculo continua ativo. Atualizações automáticas de passes já
+salvos (web service da Apple / API do Google) não estão implementadas.
+
 ### Operação e verificação
 
 - Migration: `src/migrations/20261218_030313_filiacao.ts` (inclui as tabelas novas, as colunas
@@ -409,6 +451,10 @@ pelo painel.
   leitura, atalho de cadastros pendentes, Configurações de filiação editáveis, Configurações do
   site somente leitura e lista de usuários só com a própria secretaria. Precisa do site rodando
   e do Chromium instalado.
+- `pnpm e2e:carteirinha` — navegador (Playwright, 14 verificações): cria conta e filiação ativa
+  de teste, confere a carteirinha, QR de verificação pública (também sem login), bloqueio de
+  CPF/PII, PDF autenticado, sessão obrigatória e token adulterado. Precisa do site rodando e do
+  Chromium instalado. Apaga os dados de teste no fim.
 - O volume `uploads-filiacao` foi adicionado ao `docker-compose.yml` e ao backup de produção.
   Sem ele, os comprovantes enviados pela área se perdem no deploy.
 
@@ -421,6 +467,11 @@ pelo painel.
 - Checklist de documentos: admin/secretaria já anexam documentos em **Arquivos de filiação**
   (atestado, CREF, certificado de arbitragem, estatuto etc.), mas a área do filiado envia o
   comprovante de cada parcela e não há exigência/aprovação por documento.
+- Foto na carteirinha: o cadastro não tem campo de foto; o cartão usa as iniciais do nome.
+  Para uma foto oficial, é preciso criar o campo/imagem no cadastro e o upload pela área.
+- Atualização automática de passes já salvos no Apple/Google Wallet: hoje o QR é a verificação
+  em tempo real; se a filiação for suspensa, o passe salvo continua exibindo os dados antigos
+  até o QR ser conferido.
 - Comprovação de Atleta Social: a modalidade é escolhida pelo filiado no formulário e a
   secretaria aprova/rejeita manualmente; não há upload de comprovação de condição social nem
   fluxo de aprovação próprio.
@@ -785,4 +836,5 @@ falha de envio com rate-limit de 5 minutos.
 | `pnpm e2e:filiacao` | Fluxo de filiação no navegador (precisa do site rodando) |
 | `pnpm verificar:permissoes` | Matriz de permissões admin x editor x secretaria (apaga os dados de teste) |
 | `pnpm e2e:secretaria` | Painel com usuário secretaria no navegador (precisa do site rodando) |
+| `pnpm e2e:carteirinha` | Carteirinha virtual, PDF, QR e verificação (precisa do site rodando) |
 | `pnpm lint` / `pnpm typecheck` | Verificações de código |
